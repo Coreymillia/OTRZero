@@ -2,24 +2,174 @@
 
 OTRZero is a CardputerZero old-time radio streamer app.
 
-This repository is the new project scaffold. The audio/UI stack was just identified from the bundled CardputerZero Music app, which uses:
+Current status: V1 is ready for the CardputerZero developer portal and AppLaunch packaging.
 
-- LVGL for the UI
-- Smooth UI Toolkit for host/device integration
-- miniaudio for playback
-- PulseAudio on the CardputerZero/Linux side
+It is now a working AppLaunch foreground app with:
 
-## V1 goal
+- on-device station list
+- a vintage-style secondary radio view
+- play / stop / next / previous controls
+- volume up / down with visible feedback
+- custom stream URL entry
+- screensaver timeout settings
+- a manual screen-blank hotkey
+- AppLaunch packaging for normal launcher use alongside other apps
 
-Build a simple radio app with:
+The app uses `ffplay` as the current stream backend, so the device must have `ffmpeg`/`ffplay` and working audio output available. The audio follows the device’s normal Linux/PulseAudio/PipeWire routing, so if you plug in the 3.5 mm jack it should play through whatever sink the system selects.
 
-- station list on screen
-- play / pause / stop
-- next / previous station
-- volume up / down
-- current station name and status
+## Current status
 
-The first working stream backend is a simple Linux process-backed player built around `ffplay` so the station controls actually start and stop live OTR audio while we finish the full device integration. It expects `ffplay`/`ffmpeg` and PulseAudio to be available on the device.
+V1 is in a good finished state for the app store submission:
+
+- station browsing and playback are working on-device
+- the custom URL box works and adds stations to the built-in list session
+- a simple settings menu is in place
+- 5 theme presets are available
+- the vintage radio view is present as the alternate skin/layout
+- screensaver on/off and timeout options are available
+- the app is packaged as a normal foreground launcher app
+
+## Device photos
+
+These images were taken from the current device build and are useful for the app-store submission and repo history.
+
+| Screensaver | Station list | Radio view | Settings |
+| --- | --- | --- | --- |
+| ![OTRZero screensaver](Images/IMG_20261208_133209527_HDR.jpg) | ![OTRZero station list](Images/IMG_20261208_133357770_HDR.jpg) | ![OTRZero radio view](Images/IMG_20261208_133340365_HDR.jpg) | ![OTRZero settings menu](Images/IMG_20261208_133242862_HDR.jpg) |
+
+## Controls
+
+### Main screen
+
+- `F / X / Z / C` — up / down / left / right on-device navigation
+- `Tab` or `Menu` — open settings
+- `8` — toggle screensaver
+- `Enter` — play / stop current station depending on state
+- `Esc` — stop playback, or quit when already stopped
+
+### Settings menu
+
+- `Up / Down` — move between rows
+- `Left / Right` — change the selected setting where applicable
+- `Enter` — activate the selected row
+- `Esc` or `Menu` — close settings
+
+Settings currently include:
+
+- View: list or radio view
+- Theme: a handful of simple color palettes
+- Screensaver: on / off
+- Timeout: 15s, 30s, 1m, 5m, off
+- URL: enter a custom direct stream URL
+
+### URL entry
+
+The custom URL field accepts direct stream URLs, such as:
+
+- `http://.../stream`
+- `https://.../radio.mp3`
+- some `.m3u` / `.pls` playlist links
+
+A URL is handed directly to `ffplay`, so it needs to be an actual audio stream endpoint, not a normal web page.
+
+## Built-in stations
+
+The default station library currently includes a larger OTR-focused set, including:
+
+- 1940s Radio
+- American Comedy
+- American Classics
+- Jazz Central
+- Comedy Gold
+- Mystery Radio
+- Crime & Suspense
+- Crime Radio
+- Adventure Stories
+- Drama Radio
+- Nostalgia Lane
+- Science Fiction
+- Horror Theatre
+- Suspense 24/7
+- Tacoma Noir - detective stories
+- Creepy & Weird OTR
+- Cops & Robbers - police procedurals
+- Old Time Radio KOTR
+
+More stations can be added later, and the custom URL entry lets you test new streams immediately in the current session.
+
+## Build and run
+
+### Host preview
+
+```bash
+cmake -S . -B build-host
+cmake --build build-host -j4
+./build-host/OTRZero
+```
+
+### Device / LVGL build
+
+```bash
+cmake -S . -B build -DOTR_USE_LVGL=ON
+cmake --build build -j4
+```
+
+If keypad auto-detection misses the Cardputer input node, set:
+
+```bash
+INPUT_DEV=/dev/input/eventX
+```
+
+before launching.
+
+## AppLaunch packaging
+
+OTRZero follows the CardputerZero AppBuilder layout:
+
+- `app-builder.json` for store metadata
+- `packaging/meta.env` for package identity and launcher settings
+- `packaging/build.sh` and `packaging/stage.sh` for the `.deb` build flow
+- `packaging/icon.png` plus `screenshot/otrzero-main.png`
+- LVGL `FetchContent` wiring for the device build path
+
+To build the AppLaunch package locally:
+
+```bash
+./AppBuilder-main/scripts/pack-deb.sh .
+```
+
+That produces an APPLaunch-compatible `.deb` under `dist/`.
+
+The package is configured as a normal foreground app, not a boot daemon, so it runs alongside the other launcher apps.
+
+The portal/AppStore metadata lives in `app-builder.json`. For submission, the important pieces are the store summary, 320×170 screenshots, square icon, license, author, share code, and permissions flags. OTRZero now matches that structure.
+
+To install on the device:
+
+```bash
+scp dist/otrzero_1.0.0-m5stack1_arm64.deb pi@<device-ip>:/tmp/
+ssh pi@<device-ip> "sudo dpkg -i /tmp/otrzero_1.0.0-m5stack1_arm64.deb && sudo systemctl restart APPLaunch.service"
+```
+
+## Design notes
+
+- The current audio path is intentionally simple and reliable: `ffplay` + stream URL
+- The LVGL device path is kept separate from the lightweight host preview path
+- The screensaver is currently a minimal placeholder animation so it can be replaced later
+- Custom URLs are powerful, but they can be messy if entered incorrectly
+
+## Future ideas
+
+Nothing here is promised, but the next ideas we may explore are:
+
+- station delete/remove from the main screen
+- duplicate URL detection or replace/merge behavior
+- better screensaver animations, such as sine wave, VU meter, or matrix-style visuals
+- more polished radio skins
+- Bluetooth audio features
+- additional station categories beyond old-time radio
+- better persistence for user-added stations and settings
+- a WebUI for easier editing and management
 
 ## Reference projects
 
@@ -27,92 +177,3 @@ The first working stream backend is a simple Linux process-backed player built a
 - `../DaliCam/` — packaging and app-structure reference
 - `../YouTube-Pi/` — OTR station URLs and raw stream examples
 - `./AppBuilder-main/` — AppLaunch packaging examples and manifest schema
-
-## Current structure
-
-```text
-OTRZero/
-├── app-builder.json
-├── CMakeLists.txt
-├── README.md
-├── lv_conf.h
-├── packaging/
-│   ├── app.desktop.in
-│   ├── build.sh
-│   ├── icon.png
-│   ├── meta.env
-│   ├── postinst
-│   └── stage.sh
-├── screenshot/
-│   └── otrzero-main.png
-└── src/
-    ├── audio/
-    │   ├── stream_player.cpp
-    │   └── stream_player.hpp
-    ├── core/
-    │   ├── otr_app.cpp
-    │   ├── otr_app.hpp
-    │   ├── otr_config.cpp
-    │   └── otr_config.hpp
-    ├── device/
-    │   ├── otr_device_app.cpp
-    │   ├── otr_device_app.hpp
-    │   ├── otr_device_screen.cpp
-    │   ├── otr_device_screen.hpp
-    │   ├── otr_graphics_hal.cpp
-    │   └── otr_graphics_hal.hpp
-    ├── models/
-    │   ├── playback_model.cpp
-    │   ├── playback_model.hpp
-    │   ├── station.hpp
-    │   ├── station_library.cpp
-    │   └── station_library.hpp
-    └── ui/
-        ├── device_keys.hpp
-        ├── otr_ui_shell.cpp
-        └── otr_ui_shell.hpp
-```
-
-## What happens next
-
-1. Build the CardputerZero LVGL screen path behind `OTR_USE_LVGL`.
-2. Expand the stream backend with reconnect/status polish and start/stop feedback.
-3. Add focus highlighting, station artwork, and playback status.
-4. Polish packaging and device deployment once the app loop is stable.
-
-## Device skeleton mode
-
-The repository now includes a real LVGL/CardputerZero app skeleton under `src/device/`. It is disabled by default so the host preview build stays lightweight, but it can be enabled later with:
-
-```bash
-cmake -S . -B build -DOTR_USE_LVGL=ON
-```
-
-When enabled, the device path uses LVGL + Linux framebuffer input/output and the packaged build follows that same route. If keypad auto-detection ever misses the Cardputer input node, set `INPUT_DEV=/dev/input/eventX` before launching.
-
-## AppLaunch packaging
-
-OTRZero now follows the CardputerZero AppBuilder layout:
-
-- `app-builder.json` for AppStore metadata and package discovery
-- `packaging/meta.env` for package identity and launcher settings
-- `packaging/build.sh` and `packaging/stage.sh` for the `.deb` build flow
-- `packaging/icon.png` plus `screenshot/otrzero-main.png`
-- LVGL `FetchContent` wiring for the device build path
-
-To build the AppLaunch package locally from this repo, use the AppBuilder script from the cloned `AppBuilder-main` repo:
-
-```bash
-./AppBuilder-main/scripts/pack-deb.sh .
-```
-
-That produces an APPLaunch-compatible `.deb` under `dist/`. The package is configured as a normal foreground app (`background_service = false`) so it runs alongside the other AppLaunch apps rather than as a boot-time daemon.
-
-The packaging build now targets the real CardputerZero LVGL path by default and fetches LVGL v9.2.2 through CMake `FetchContent`. It also installs a small `postinst` helper that adds the `pi` user to the `video` and `input` groups so the app can open `/dev/fb0` and the keypad without sudo. ffplay output is captured to `/tmp/otrzero-ffplay.log` for debugging if a station drops or fails to start. If you ever want the lightweight host-preview package instead, set `OTR_PACKAGE_LVGL=OFF` before invoking `pack-deb.sh`.
-
-To install on the device:
-
-```bash
-scp dist/otrzero_0.1.0-m5stack1_arm64.deb pi@<device-ip>:/tmp/
-ssh pi@<device-ip> "sudo dpkg -i /tmp/otrzero_0.1.0-m5stack1_arm64.deb && sudo systemctl restart APPLaunch.service"
-```
