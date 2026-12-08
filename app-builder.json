@@ -1,0 +1,30 @@
+{
+  "package_name": "otrzero",
+  "version": "0.1.0",
+  "app_name": "OTRZero",
+  "bin_name": "otrzero",
+  "description": "CardputerZero old-time radio streamer app",
+  "store": {
+    "summary": "Old-time radio streaming app for CardputerZero",
+    "description": "OTRZero is a CardputerZero app for browsing old-time radio stations and streaming them with simple play, stop, previous, next, volume, and mute controls. It is designed to live alongside other AppLaunch apps and keeps the interface focused on station selection and playback status.",
+    "categories": ["Radio & Comms"],
+    "screenshots": ["screenshot/otrzero-main.png"],
+    "icon": "packaging/icon.png",
+    "license": "MIT",
+    "source_repo": "https://github.com/Coreymillia/OTRZero",
+    "author": {
+      "github": "coreymillia",
+      "display_name": "Corey Millia"
+    },
+    "share_code": "OTRZ",
+    "permissions": {
+      "camera": false,
+      "microphone": false,
+      "imu": false,
+      "network": true,
+      "additional_hardware": false,
+      "background_service": false,
+      "external_display": false
+    }
+  }
+}
