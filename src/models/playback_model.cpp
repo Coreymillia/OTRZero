@@ -1,10 +1,14 @@
 #include "models/playback_model.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <utility>
 
 namespace otr {
 namespace {
+
+constexpr int kVolumeStep = 5;
+constexpr auto kVolumeFeedbackDuration = std::chrono::seconds(2);
 
 std::size_t wrapIndex(std::size_t index, std::size_t size, int delta)
 {
@@ -20,8 +24,9 @@ std::size_t wrapIndex(std::size_t index, std::size_t size, int delta)
 }  // namespace
 
 PlaybackModel::PlaybackModel(std::vector<Station> stations)
-    : stations_(std::move(stations))
+    : base_stations_(std::move(stations))
 {
+    rebuildStations();
     if (stations_.empty()) {
         snapshot_.state = PlaybackState::Error;
         snapshot_.message = "No stations loaded.";
@@ -51,6 +56,8 @@ const Station& PlaybackModel::selectedStation() const
 std::size_t PlaybackModel::selectedIndex() const { return selected_index_; }
 
 std::vector<Station> PlaybackModel::stations() const { return stations_; }
+
+const std::string& PlaybackModel::customStreamUrl() const noexcept { return custom_stream_url_; }
 
 void PlaybackModel::selectStation(std::size_t index)
 {
@@ -120,7 +127,9 @@ void PlaybackModel::stop()
 
 void PlaybackModel::setVolume(int volume)
 {
-    snapshot_.volume = std::clamp(volume, 0, 10);
+    snapshot_.volume = std::clamp(volume, 0, 100);
+    snapshot_.volume_feedback_visible = true;
+    volume_feedback_until_ = std::chrono::steady_clock::now() + kVolumeFeedbackDuration;
     if (snapshot_.playing) {
         (void)playSelectedStation();
     }
@@ -130,15 +139,42 @@ void PlaybackModel::setVolume(int volume)
 void PlaybackModel::setMuted(bool muted)
 {
     snapshot_.muted = muted;
+    snapshot_.volume_feedback_visible = true;
+    volume_feedback_until_ = std::chrono::steady_clock::now() + kVolumeFeedbackDuration;
     if (snapshot_.playing) {
         (void)playSelectedStation();
     }
     updateMessage();
 }
 
+void PlaybackModel::addCustomStation(std::string url)
+{
+    if (url.empty()) {
+        return;
+    }
+
+    const bool was_playing = snapshot_.playing;
+    custom_stream_url_ = url;
+    const std::string station_name = "Custom " + std::to_string(custom_stations_.size() + 1);
+    custom_stations_.push_back({station_name, std::move(url), false});
+    rebuildStations();
+    if (!stations_.empty()) {
+        selected_index_ = stations_.size() - 1;
+        snapshot_.selected_index = selected_index_;
+    }
+    if (was_playing && !stations_.empty()) {
+        (void)playSelectedStation();
+    } else {
+        updateMessage();
+    }
+}
+
 void PlaybackModel::update()
 {
     player_.poll();
+    if (snapshot_.volume_feedback_visible && std::chrono::steady_clock::now() >= volume_feedback_until_) {
+        snapshot_.volume_feedback_visible = false;
+    }
     if (snapshot_.playing && !player_.running()) {
         snapshot_.playing = false;
         snapshot_.state = PlaybackState::Stopped;
@@ -148,6 +184,23 @@ void PlaybackModel::update()
 
 PlaybackSnapshot PlaybackModel::snapshot() const { return snapshot_; }
 
+void PlaybackModel::rebuildStations()
+{
+    stations_ = base_stations_;
+    stations_.insert(stations_.end(), custom_stations_.begin(), custom_stations_.end());
+
+    if (stations_.empty()) {
+        selected_index_ = 0;
+        snapshot_.selected_index = 0;
+        return;
+    }
+
+    if (selected_index_ >= stations_.size()) {
+        selected_index_ = stations_.size() - 1;
+    }
+    snapshot_.selected_index = selected_index_;
+}
+
 bool PlaybackModel::playSelectedStation()
 {
     if (stations_.empty()) {
@@ -156,7 +209,7 @@ bool PlaybackModel::playSelectedStation()
 
     const Station& station = stations_[selected_index_];
     std::string error;
-    const int effective_volume = snapshot_.muted ? 0 : snapshot_.volume * 10;
+    const int effective_volume = snapshot_.muted ? 0 : snapshot_.volume;
     if (!player_.play(station.url, effective_volume, error)) {
         snapshot_.playing = false;
         snapshot_.state = PlaybackState::Error;
@@ -178,16 +231,15 @@ void PlaybackModel::updateMessage()
         return;
     }
 
-    const Station& station = stations_[selected_index_];
     switch (snapshot_.state) {
         case PlaybackState::Playing:
-            snapshot_.message = "Playing " + station.name;
+            snapshot_.message = "Playing";
             break;
         case PlaybackState::Paused:
-            snapshot_.message = "Paused " + station.name;
+            snapshot_.message = "Paused";
             break;
         case PlaybackState::Stopped:
-            snapshot_.message = "Stopped at " + station.name;
+            snapshot_.message = "Stopped";
             break;
         case PlaybackState::Error:
             if (snapshot_.message.empty()) {
@@ -195,6 +247,11 @@ void PlaybackModel::updateMessage()
             }
             break;
     }
+}
+
+std::int32_t PlaybackModel::volumeStep() const noexcept
+{
+    return kVolumeStep;
 }
 
 }  // namespace otr

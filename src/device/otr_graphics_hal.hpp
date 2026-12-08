@@ -38,12 +38,13 @@ private:
     std::uint32_t last_frame_tick_ = 0;
     int input_fd_ = -1;
     std::string input_path_;
+    bool shift_pressed_ = false;
 
     static void desktopKeyboardEvent(lv_event_t* event);
     void handleDesktopKey(lv_indev_t* indev);
     bool ensureDeviceInput();
     void pollDeviceInput();
-    static std::uint32_t mapLinuxKey(std::uint16_t code);
+    static std::uint32_t mapLinuxKey(std::uint16_t code, bool shift_pressed);
     static std::string discoverInputDevice();
 #endif
 };

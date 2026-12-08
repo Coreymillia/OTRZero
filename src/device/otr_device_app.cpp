@@ -59,7 +59,31 @@ void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
     if (!pressed) {
         return;
     }
-    if (key == device_key::Help) {
+
+    if (screen_.screensaverActive()) {
+        if (key == device_key::Key8) {
+            screen_.toggleScreensaver();
+        } else {
+            screen_.noteActivity();
+        }
+        return;
+    }
+
+    screen_.noteActivity();
+
+    if (screen_.settingsVisible()) {
+        if (screen_.handleSettingsKey(key, playback_)) {
+            return;
+        }
+        return;
+    }
+
+    if (key == device_key::Key8) {
+        screen_.toggleScreensaver();
+        return;
+    }
+    if (key == device_key::Menu) {
+        screen_.showSettings(true);
         return;
     }
     if (key == device_key::Escape && playback_.snapshot().state == PlaybackState::Stopped) {
@@ -68,10 +92,6 @@ void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
     }
     if (key == device_key::Escape) {
         playback_.stop();
-        return;
-    }
-    if (key == device_key::Key8) {
-        quit_requested_ = true;
         return;
     }
     if (controller_.handleKey(key, playback_)) {

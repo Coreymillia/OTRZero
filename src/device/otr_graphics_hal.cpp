@@ -142,6 +142,7 @@ void OtrGraphicsHal::shutdown()
         input_fd_ = -1;
     }
     input_path_.clear();
+    shift_pressed_ = false;
 
     if (keyboard_) {
         lv_indev_delete(keyboard_);
@@ -201,82 +202,26 @@ void OtrGraphicsHal::handleDesktopKey(lv_indev_t* indev)
     const std::uint32_t key = lv_indev_get_key(indev);
     std::uint32_t mapped = 0;
     switch (key) {
-        case LV_KEY_UP:
-        case 'f':
-        case 'F':
-            mapped = device_key::Up;
-            break;
-        case LV_KEY_DOWN:
-        case 'x':
-        case 'X':
-            mapped = device_key::Down;
-            break;
-        case LV_KEY_LEFT:
-        case 'z':
-        case 'Z':
-            mapped = device_key::Left;
-            break;
-        case LV_KEY_RIGHT:
-        case 'c':
-        case 'C':
-            mapped = device_key::Right;
-            break;
-        case LV_KEY_ENTER:
-            mapped = device_key::Enter;
-            break;
-        case LV_KEY_ESC:
-            mapped = device_key::Escape;
-            break;
-        case 'q':
-        case 'Q':
-            mapped = device_key::PlayPause;
-            break;
-        case 'w':
-        case 'W':
-            mapped = device_key::Previous;
-            break;
-        case 'e':
-        case 'E':
-            mapped = device_key::Next;
-            break;
-        case 'a':
-        case 'A':
-            mapped = device_key::Mute;
-            break;
-        case 's':
-        case 'S':
-            mapped = device_key::VolumeDown;
-            break;
-        case 'd':
-        case 'D':
-            mapped = device_key::VolumeUp;
-            break;
-        case 'h':
-        case 'H':
-            mapped = device_key::Help;
-            break;
-        case '4':
-            mapped = device_key::Key4;
-            break;
-        case '5':
-            mapped = device_key::Key5;
-            break;
-        case '6':
-            mapped = device_key::Key6;
-            break;
-        case '7':
-            mapped = device_key::Key7;
-            break;
-        case '8':
-            mapped = device_key::Key8;
-            break;
+        case LV_KEY_UP: mapped = device_key::Up; break;
+        case LV_KEY_DOWN: mapped = device_key::Down; break;
+        case LV_KEY_LEFT: mapped = device_key::Left; break;
+        case LV_KEY_RIGHT: mapped = device_key::Right; break;
+        case LV_KEY_ENTER: mapped = device_key::Enter; break;
+        case LV_KEY_ESC: mapped = device_key::Escape; break;
+        case LV_KEY_BACKSPACE: mapped = device_key::Backspace; break;
+        case '\t': mapped = device_key::Menu; break;
         default:
-            return;
+            if (key >= 32 && key <= 126) {
+                mapped = key;
+            } else {
+                return;
+            }
+            break;
     }
     key_callback_(mapped, lv_indev_get_state(static_cast<lv_indev_t*>(indev)) == LV_INDEV_STATE_PRESSED);
 }
 
-std::uint32_t OtrGraphicsHal::mapLinuxKey(std::uint16_t code)
+std::uint32_t OtrGraphicsHal::mapLinuxKey(std::uint16_t code, bool shift_pressed)
 {
     switch (code) {
         case KEY_UP: return device_key::Up;
@@ -285,21 +230,56 @@ std::uint32_t OtrGraphicsHal::mapLinuxKey(std::uint16_t code)
         case KEY_RIGHT: return device_key::Right;
         case KEY_ENTER: return device_key::Enter;
         case KEY_ESC: return device_key::Escape;
-        case KEY_4: return device_key::Key4;
-        case KEY_5: return device_key::Key5;
-        case KEY_6: return device_key::Key6;
-        case KEY_7: return device_key::Key7;
-        case KEY_8: return device_key::Key8;
-        case KEY_SPACE: return device_key::Space;
-        case KEY_Q: return device_key::PlayPause;
-        case KEY_W: return device_key::Previous;
-        case KEY_E: return device_key::Next;
-        case KEY_A: return device_key::Mute;
-        case KEY_S: return device_key::VolumeDown;
-        case KEY_D: return device_key::VolumeUp;
-        case KEY_H: return device_key::Help;
-        case KEY_P: return device_key::PlayPause;
-        case KEY_N: return device_key::Next;
+        case KEY_BACKSPACE: return device_key::Backspace;
+        case KEY_TAB: return device_key::Menu;
+        case KEY_SPACE: return ' ';
+        case KEY_1: return shift_pressed ? '!' : '1';
+        case KEY_2: return shift_pressed ? '@' : '2';
+        case KEY_3: return shift_pressed ? '#' : '3';
+        case KEY_4: return shift_pressed ? '$' : '4';
+        case KEY_5: return shift_pressed ? '%' : '5';
+        case KEY_6: return shift_pressed ? '^' : '6';
+        case KEY_7: return shift_pressed ? '&' : '7';
+        case KEY_8: return shift_pressed ? '*' : '8';
+        case KEY_9: return shift_pressed ? '(' : '9';
+        case KEY_0: return shift_pressed ? ')' : '0';
+        case KEY_MINUS: return shift_pressed ? '_' : '-';
+        case KEY_EQUAL: return shift_pressed ? '+' : '=';
+        case KEY_LEFTBRACE: return shift_pressed ? '{' : '[';
+        case KEY_RIGHTBRACE: return shift_pressed ? '}' : ']';
+        case KEY_BACKSLASH: return shift_pressed ? '|' : '\\';
+        case KEY_SEMICOLON: return shift_pressed ? ':' : ';';
+        case KEY_APOSTROPHE: return shift_pressed ? '"' : '\'';
+        case KEY_GRAVE: return shift_pressed ? '~' : '`';
+        case KEY_COMMA: return shift_pressed ? '<' : ',';
+        case KEY_DOT: return shift_pressed ? '>' : '.';
+        case KEY_SLASH: return shift_pressed ? '?' : '/';
+        case KEY_A: return shift_pressed ? 'A' : 'a';
+        case KEY_B: return shift_pressed ? 'B' : 'b';
+        case KEY_C: return shift_pressed ? 'C' : 'c';
+        case KEY_D: return shift_pressed ? 'D' : 'd';
+        case KEY_E: return shift_pressed ? 'E' : 'e';
+        case KEY_F: return shift_pressed ? 'F' : 'f';
+        case KEY_G: return shift_pressed ? 'G' : 'g';
+        case KEY_H: return shift_pressed ? 'H' : 'h';
+        case KEY_I: return shift_pressed ? 'I' : 'i';
+        case KEY_J: return shift_pressed ? 'J' : 'j';
+        case KEY_K: return shift_pressed ? 'K' : 'k';
+        case KEY_L: return shift_pressed ? 'L' : 'l';
+        case KEY_M: return shift_pressed ? 'M' : 'm';
+        case KEY_N: return shift_pressed ? 'N' : 'n';
+        case KEY_O: return shift_pressed ? 'O' : 'o';
+        case KEY_P: return shift_pressed ? 'P' : 'p';
+        case KEY_Q: return shift_pressed ? 'Q' : 'q';
+        case KEY_R: return shift_pressed ? 'R' : 'r';
+        case KEY_S: return shift_pressed ? 'S' : 's';
+        case KEY_T: return shift_pressed ? 'T' : 't';
+        case KEY_U: return shift_pressed ? 'U' : 'u';
+        case KEY_V: return shift_pressed ? 'V' : 'v';
+        case KEY_W: return shift_pressed ? 'W' : 'w';
+        case KEY_X: return shift_pressed ? 'X' : 'x';
+        case KEY_Y: return shift_pressed ? 'Y' : 'y';
+        case KEY_Z: return shift_pressed ? 'Z' : 'z';
         default: return 0;
     }
 }
@@ -357,6 +337,7 @@ bool OtrGraphicsHal::ensureDeviceInput()
     if (input_fd_ < 0) {
         std::fprintf(stderr, "OTR graphics: failed to open %s: %s\n", input_path_.c_str(), std::strerror(errno));
         input_path_.clear();
+        shift_pressed_ = false;
         return false;
     }
 
@@ -377,10 +358,17 @@ void OtrGraphicsHal::pollDeviceInput()
     while (true) {
         const ssize_t nread = ::read(input_fd_, &ev, sizeof(ev));
         if (nread == static_cast<ssize_t>(sizeof(ev))) {
-            if (ev.type != EV_KEY || ev.value == 0) {
+            if (ev.type != EV_KEY) {
                 continue;
             }
-            const std::uint32_t mapped = mapLinuxKey(ev.code);
+            if (ev.code == KEY_LEFTSHIFT || ev.code == KEY_RIGHTSHIFT) {
+                shift_pressed_ = ev.value != 0;
+                continue;
+            }
+            if (ev.value == 0) {
+                continue;
+            }
+            const std::uint32_t mapped = mapLinuxKey(ev.code, shift_pressed_);
             if (mapped != 0) {
                 key_callback_(mapped, true);
             }
@@ -399,6 +387,7 @@ void OtrGraphicsHal::pollDeviceInput()
         ::close(input_fd_);
         input_fd_ = -1;
         input_path_.clear();
+        shift_pressed_ = false;
         return;
     }
 }

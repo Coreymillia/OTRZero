@@ -32,29 +32,30 @@ std::uint32_t commandToKey(const std::string& command)
         return 0;
     }
 
-    const char key = static_cast<char>(std::tolower(static_cast<unsigned char>(command.front())));
-    switch (key) {
-        case 'f': return device_key::Up;
-        case 'x': return device_key::Down;
-        case 'z': return device_key::Left;
-        case 'c': return device_key::Right;
-        case 'q': return device_key::PlayPause;
-        case 'w': return device_key::Previous;
-        case 'e': return device_key::Next;
-        case 'p': return device_key::Previous;
-        case 'n': return device_key::Next;
-        case 'a': return device_key::Mute;
-        case 's': return device_key::VolumeDown;
-        case 'd': return device_key::VolumeUp;
-        case 'h': return device_key::Help;
-        case ' ': return device_key::Space;
-        case '4': return device_key::Key4;
-        case '5': return device_key::Key5;
-        case '6': return device_key::Key6;
-        case '7': return device_key::Key7;
-        case '8': return device_key::Key8;
-        default: return 0;
+    const std::string lowered = [&command]() {
+        std::string value;
+        value.reserve(command.size());
+        for (char ch : command) {
+            value.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(ch))));
+        }
+        return value;
+    }();
+
+    if (lowered == "menu" || lowered == "settings" || lowered == "tab") {
+        return device_key::Menu;
     }
+    if (lowered == "screensaver" || lowered == "saver" || lowered == "blank") {
+        return device_key::Key8;
+    }
+    if (lowered == "backspace" || lowered == "bs") {
+        return device_key::Backspace;
+    }
+
+    if (command.size() == 1) {
+        return static_cast<std::uint32_t>(command.front());
+    }
+
+    return 0;
 }
 #endif
 
@@ -110,8 +111,6 @@ int OtrApp::run()
             const std::uint32_t key = commandToKey(command);
             if (key == 0) {
                 std::cout << "Unknown command: " << command << "\n";
-                ui_.drawHelp(std::cout);
-            } else if (key == device_key::Help) {
                 ui_.drawHelp(std::cout);
             } else {
                 if (!ui_.handleKey(key, playback_)) {

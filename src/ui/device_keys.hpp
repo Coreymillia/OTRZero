@@ -19,9 +19,10 @@ constexpr std::uint32_t Space = 0x1000c;
 constexpr std::uint32_t PlayPause = 0x1000d;
 constexpr std::uint32_t Previous = 0x1000e;
 constexpr std::uint32_t Next = 0x1000f;
-constexpr std::uint32_t Help = 0x10010;
-constexpr std::uint32_t VolumeDown = 0x10011;
-constexpr std::uint32_t VolumeUp = 0x10012;
-constexpr std::uint32_t Mute = 0x10013;
+constexpr std::uint32_t Menu = 0x10010;
+constexpr std::uint32_t Backspace = 0x10011;
+constexpr std::uint32_t VolumeDown = 0x10012;
+constexpr std::uint32_t VolumeUp = 0x10013;
+constexpr std::uint32_t Mute = 0x10014;
 
 }  // namespace otr::device_key

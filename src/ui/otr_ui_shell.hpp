@@ -15,6 +15,9 @@ public:
 
 private:
     static constexpr std::size_t kVisibleStationCount = 6;
+    static constexpr std::size_t kVolumeBarWidth = 20;
+
+    static std::string volumeBar(int volume_percent, bool muted);
 };
 
 }  // namespace otr
