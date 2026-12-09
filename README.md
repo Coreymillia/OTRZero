@@ -32,7 +32,7 @@ V1 is in a good finished state for the app store submission:
 
 ## Device photos
 
-These images were taken from the current device build and are useful for the app-store submission and repo history.
+These images were taken from the current device build.
 
 | Screensaver | Station list | Radio view | Settings |
 | --- | --- | --- | --- |
@@ -178,3 +178,5 @@ Nothing here is promised, but the next ideas we may explore are:
 - `../DaliCam/` — packaging and app-structure reference
 - `../YouTube-Pi/` — OTR station URLs and raw stream examples
 - `./AppBuilder-main/` — AppLaunch packaging examples and manifest schema
+
+MIT license. 
