@@ -24,9 +24,10 @@ V1 is in a good finished state for the app store submission:
 - station browsing and playback are working on-device
 - the custom URL box works and adds stations to the built-in list session
 - a simple settings menu is in place
-- 5 theme presets are available
+- 6 theme presets are available, with a vintage radio console default
 - the vintage radio view is present as the alternate skin/layout
-- screensaver on/off and timeout options are available
+- battery level is shown in the top bar when available
+- screensaver mode and timeout options are available
 - the app is packaged as a normal foreground launcher app
 
 ## Device photos
@@ -57,8 +58,8 @@ These images were taken from the current device build and are useful for the app
 Settings currently include:
 
 - View: list or radio view
-- Theme: a handful of simple color palettes
-- Screensaver: on / off
+- Theme: color palettes, including the vintage radio console skin
+- Screensaver: Off, Wave, Matrix, Orbit, Bounce, Retro
 - Timeout: 15s, 30s, 1m, 5m, off
 - URL: enter a custom direct stream URL
 
@@ -155,7 +156,7 @@ ssh pi@<device-ip> "sudo dpkg -i /tmp/otrzero_1.0.0-m5stack1_arm64.deb && sudo s
 
 - The current audio path is intentionally simple and reliable: `ffplay` + stream URL
 - The LVGL device path is kept separate from the lightweight host preview path
-- The screensaver is currently a minimal placeholder animation so it can be replaced later
+- The screensaver now has several selectable animations inspired by the older Waveshare examples, including a retro geometry style
 - Custom URLs are powerful, but they can be messy if entered incorrectly
 
 ## Future ideas

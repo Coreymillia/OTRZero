@@ -151,7 +151,7 @@ void OtrUiShell::draw(std::ostream& out, const PlaybackModel& playback) const
 
     out << "╟──────────────────────────────────────────────────╢\n";
     out << "║ F/X/Z/C nav | Q play | W prev | E next | A mute ║\n";
-    out << "║ S/D vol (+/-5%) | Space toggle | Tab menu | 8 sv ║\n";
+    out << "║ S/D vol (+/-5%) | Space toggle | Tab menu | 8 saver ║\n";
     out << "╚══════════════════════════════════════════════════╝\n";
 }
 
@@ -169,8 +169,8 @@ void OtrUiShell::drawHelp(std::ostream& out) const
     out << "  d               - volume up (+5%)\n";
     out << "  space           - play/pause\n";
     out << "  tab / menu      - open device settings\n";
-    out << "  blank / saver   - screen blank hotkey\n";
-    out << "  8               - screen blank hotkey (device)\n";
+    out << "  blank / saver   - screen saver hotkey\n";
+    out << "  8               - screen saver hotkey (device)\n";
     out << "  stop / esc      - stop playback\n";
     out << "  quit            - exit the app\n\n";
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "models/battery_model.hpp"
 #include "models/playback_model.hpp"
 
 #include <array>
@@ -25,6 +26,7 @@ public:
     };
 
     enum class ThemePreset {
+        Console,
         Classic,
         Amber,
         Forest,
@@ -41,6 +43,15 @@ public:
         Back,
     };
 
+    enum class ScreensaverMode {
+        Off,
+        Wave,
+        Matrix,
+        Orbit,
+        Bounce,
+        RetroGeometry,
+    };
+
     enum class ScreensaverTimeout {
         Off,
         Seconds15,
@@ -51,13 +62,14 @@ public:
 
     bool create(lv_obj_t* parent);
     void destroy();
-    void render(const PlaybackModel& playback);
+    void render(const PlaybackModel& playback, const BatterySnapshot& battery);
 
     bool settingsVisible() const noexcept { return settings_visible_; }
     bool screensaverActive() const noexcept { return screensaver_active_; }
     void noteActivity();
     void toggleScreensaver();
     void setScreensaverEnabled(bool enabled);
+    void cycleScreensaverMode(int delta = 1);
     void cycleScreensaverTimeout();
     void toggleSettings();
     void showSettings(bool visible);
@@ -79,6 +91,11 @@ private:
     lv_obj_t* title_ = nullptr;
     lv_obj_t* state_ = nullptr;
     lv_obj_t* settings_button_ = nullptr;
+    lv_obj_t* battery_frame_ = nullptr;
+    lv_obj_t* battery_fill_ = nullptr;
+    lv_obj_t* battery_tip_ = nullptr;
+    lv_obj_t* battery_label_ = nullptr;
+    lv_obj_t* battery_charge_ = nullptr;
     lv_obj_t* settings_panel_ = nullptr;
     lv_obj_t* settings_title_ = nullptr;
     lv_obj_t* settings_view_row_ = nullptr;
@@ -113,15 +130,15 @@ private:
     lv_obj_t* screensaver_panel_ = nullptr;
     lv_obj_t* screensaver_title_ = nullptr;
     lv_obj_t* screensaver_hint_ = nullptr;
-    std::array<lv_obj_t*, 8> screensaver_bars_{};
+    std::array<lv_obj_t*, 8> screensaver_objects_{};
     std::array<Row, kVisibleRows> rows_{};
     bool settings_visible_ = false;
     bool custom_url_editing_ = false;
-    bool screensaver_enabled_ = true;
+    ScreensaverMode screensaver_mode_ = ScreensaverMode::Wave;
     bool screensaver_active_ = false;
     std::string custom_url_draft_;
     ViewMode view_mode_ = ViewMode::List;
-    ThemePreset theme_ = ThemePreset::Classic;
+    ThemePreset theme_ = ThemePreset::Console;
     ScreensaverTimeout screensaver_timeout_ = ScreensaverTimeout::Seconds30;
     SettingsItem settings_focus_ = SettingsItem::View;
     std::chrono::steady_clock::time_point last_activity_{};
@@ -129,20 +146,21 @@ private:
     static const char* stateLabel(PlaybackState state);
     static const char* viewName(ViewMode view);
     static const char* themeName(ThemePreset theme);
-    static const char* screensaverLabel(bool enabled);
+    static const char* screensaverModeName(ScreensaverMode mode);
     static const char* timeoutName(ScreensaverTimeout timeout);
     static std::chrono::milliseconds timeoutDuration(ScreensaverTimeout timeout);
 
     static void settingsButtonEvent(lv_event_t* event);
     static void settingsCloseEvent(lv_event_t* event);
     void syncScreensaverState();
+    void syncBatteryState(const BatterySnapshot& battery);
     void syncSettingsVisibility();
     void syncViewVisibility();
     void syncSettingsLabels();
     void syncSettingsFocus();
     void syncCustomUrlEditor();
     void applyTheme();
-    void updateScreensaverBars();
+    void updateScreensaverEffect();
 };
 
 }  // namespace otr

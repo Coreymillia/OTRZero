@@ -29,7 +29,6 @@ constexpr int kSettingsPanelWidth = 214;
 constexpr int kSettingsPanelHeight = 146;
 constexpr int kRadioPanelWidth = 290;
 constexpr int kRadioPanelHeight = 96;
-constexpr int kScreensaverBarCount = 8;
 
 struct ThemeColors {
     std::uint32_t background;
@@ -60,7 +59,9 @@ lv_color_t colorFromHex(std::uint32_t value)
 
 const ThemeInfo& themeInfo(OtrDeviceScreen::ThemePreset theme)
 {
-    static constexpr std::array<ThemeInfo, 5> themes{{
+    static constexpr std::array<ThemeInfo, 6> themes{{
+        {"Console", {0x18110d, 0x4b2d1f, 0xd8a24a, 0x241813, 0x6a472b, 0xf4e7cf, 0xc0a17c, 0x2a1d17,
+                      0x4d3626, 0x221711, 0x3a2a1f, 0x9b6a3b, 0x3a2a1f, 0xd8a24a}},
         {"Classic", {0x101418, 0x184b78, 0x8fe3ff, 0x0f1c26, 0x3a6f98, 0xffffff, 0x9fa7b2, 0x14181d,
                       0x245a7a, 0x0f1c26, 0x203040, 0x173042, 0x203040, 0x8fe3ff}},
         {"Amber", {0x1c1208, 0x7c4a12, 0xffc24d, 0x2e1d0f, 0x8c5b1c, 0xfff5df, 0xd0b38a, 0x2b1a10,
@@ -103,9 +104,17 @@ const char* OtrDeviceScreen::themeName(ThemePreset theme)
     return themeInfo(theme).name;
 }
 
-const char* OtrDeviceScreen::screensaverLabel(bool enabled)
+const char* OtrDeviceScreen::screensaverModeName(ScreensaverMode mode)
 {
-    return enabled ? "On" : "Off";
+    switch (mode) {
+        case ScreensaverMode::Off: return "Off";
+        case ScreensaverMode::Wave: return "Wave";
+        case ScreensaverMode::Matrix: return "Matrix";
+        case ScreensaverMode::Orbit: return "Orbit";
+        case ScreensaverMode::Bounce: return "Bounce";
+        case ScreensaverMode::RetroGeometry: return "Retro";
+    }
+    return "Wave";
 }
 
 const char* OtrDeviceScreen::timeoutName(ScreensaverTimeout timeout)
@@ -154,11 +163,49 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     title_ = lv_label_create(header_);
     lv_label_set_text(title_, "OTRZero");
     lv_obj_set_style_text_font(title_, &lv_font_montserrat_16, 0);
-    lv_obj_align(title_, LV_ALIGN_LEFT_MID, 10, 0);
+    lv_obj_set_pos(title_, 10, 6);
+
+    state_ = lv_label_create(header_);
+    lv_label_set_text(state_, "STOPPED");
+    lv_obj_set_style_text_font(state_, &lv_font_montserrat_10, 0);
+    lv_obj_set_pos(state_, 124, 8);
+
+    battery_frame_ = lv_obj_create(header_);
+    lv_obj_remove_style_all(battery_frame_);
+    lv_obj_set_size(battery_frame_, 22, 10);
+    lv_obj_set_pos(battery_frame_, 182, 8);
+    lv_obj_set_style_radius(battery_frame_, 2, 0);
+    lv_obj_set_style_border_width(battery_frame_, 1, 0);
+    lv_obj_set_style_pad_all(battery_frame_, 0, 0);
+    lv_obj_clear_flag(battery_frame_, LV_OBJ_FLAG_SCROLLABLE);
+
+    battery_fill_ = lv_obj_create(battery_frame_);
+    lv_obj_remove_style_all(battery_fill_);
+    lv_obj_set_pos(battery_fill_, 1, 1);
+    lv_obj_set_size(battery_fill_, 12, 8);
+    lv_obj_set_style_radius(battery_fill_, 1, 0);
+    lv_obj_set_style_bg_opa(battery_fill_, LV_OPA_COVER, 0);
+
+    battery_tip_ = lv_obj_create(header_);
+    lv_obj_remove_style_all(battery_tip_);
+    lv_obj_set_pos(battery_tip_, 204, 11);
+    lv_obj_set_size(battery_tip_, 3, 4);
+    lv_obj_set_style_radius(battery_tip_, 1, 0);
+    lv_obj_set_style_bg_opa(battery_tip_, LV_OPA_COVER, 0);
+
+    battery_label_ = lv_label_create(header_);
+    lv_label_set_text(battery_label_, "--");
+    lv_obj_set_style_text_font(battery_label_, &lv_font_montserrat_10, 0);
+    lv_obj_set_pos(battery_label_, 210, 6);
+
+    battery_charge_ = lv_label_create(header_);
+    lv_label_set_text(battery_charge_, "+");
+    lv_obj_set_style_text_font(battery_charge_, &lv_font_montserrat_10, 0);
+    lv_obj_set_pos(battery_charge_, 236, 6);
 
     settings_button_ = lv_button_create(header_);
     lv_obj_set_size(settings_button_, 40, 18);
-    lv_obj_align(settings_button_, LV_ALIGN_RIGHT_MID, -8, 0);
+    lv_obj_set_pos(settings_button_, 272, 5);
     lv_obj_set_style_radius(settings_button_, 4, 0);
     lv_obj_set_style_border_width(settings_button_, 1, 0);
     lv_obj_add_event_cb(settings_button_, settingsButtonEvent, LV_EVENT_CLICKED, this);
@@ -167,11 +214,6 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_label_set_text(settings_button_label_, "SET");
     lv_obj_set_style_text_font(settings_button_label_, &lv_font_montserrat_10, 0);
     lv_obj_center(settings_button_label_);
-
-    state_ = lv_label_create(header_);
-    lv_label_set_text(state_, "STOPPED");
-    lv_obj_set_style_text_font(state_, &lv_font_montserrat_12, 0);
-    lv_obj_align(state_, LV_ALIGN_RIGHT_MID, -54, 0);
 
     settings_panel_ = lv_obj_create(root_);
     lv_obj_remove_style_all(settings_panel_);
@@ -227,7 +269,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_align(theme_label, LV_ALIGN_LEFT_MID, 0, 0);
 
     settings_theme_value_ = lv_label_create(settings_theme_row_);
-    lv_label_set_text(settings_theme_value_, "Classic");
+    lv_label_set_text(settings_theme_value_, "Console");
     lv_obj_set_style_text_font(settings_theme_value_, &lv_font_montserrat_10, 0);
     lv_obj_align(settings_theme_value_, LV_ALIGN_RIGHT_MID, 0, 0);
 
@@ -249,7 +291,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_align(screensaver_label, LV_ALIGN_LEFT_MID, 0, 0);
 
     settings_screensaver_value_ = lv_label_create(settings_screensaver_row_);
-    lv_label_set_text(settings_screensaver_value_, "On");
+    lv_label_set_text(settings_screensaver_value_, "Wave");
     lv_obj_set_style_text_font(settings_screensaver_value_, &lv_font_montserrat_10, 0);
     lv_obj_align(settings_screensaver_value_, LV_ALIGN_RIGHT_MID, 0, 0);
 
@@ -353,7 +395,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_align(radio_meta_, LV_ALIGN_TOP_LEFT, 0, 20);
 
     radio_hint_ = lv_label_create(radio_panel_);
-    lv_label_set_text(radio_hint_, "Radio skin");
+    lv_label_set_text(radio_hint_, "Vintage console");
     lv_obj_set_style_text_font(radio_hint_, &lv_font_montserrat_10, 0);
     lv_obj_align(radio_hint_, LV_ALIGN_BOTTOM_LEFT, 0, 0);
 
@@ -373,12 +415,12 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_text_font(screensaver_hint_, &lv_font_montserrat_10, 0);
     lv_obj_align(screensaver_hint_, LV_ALIGN_TOP_MID, 0, 46);
 
-    for (std::size_t i = 0; i < screensaver_bars_.size(); ++i) {
-        screensaver_bars_[i] = lv_obj_create(screensaver_panel_);
-        lv_obj_remove_style_all(screensaver_bars_[i]);
-        lv_obj_set_style_radius(screensaver_bars_[i], 2, 0);
-        lv_obj_set_style_bg_opa(screensaver_bars_[i], LV_OPA_COVER, 0);
-        lv_obj_set_size(screensaver_bars_[i], 8, 14);
+    for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
+        screensaver_objects_[i] = lv_obj_create(screensaver_panel_);
+        lv_obj_remove_style_all(screensaver_objects_[i]);
+        lv_obj_set_style_radius(screensaver_objects_[i], 2, 0);
+        lv_obj_set_style_bg_opa(screensaver_objects_[i], LV_OPA_COVER, 0);
+        lv_obj_set_size(screensaver_objects_[i], 8, 14);
     }
 
     radio_tuning_bar_ = lv_bar_create(radio_panel_);
@@ -467,6 +509,11 @@ void OtrDeviceScreen::destroy()
     title_ = nullptr;
     state_ = nullptr;
     settings_button_ = nullptr;
+    battery_frame_ = nullptr;
+    battery_fill_ = nullptr;
+    battery_tip_ = nullptr;
+    battery_label_ = nullptr;
+    battery_charge_ = nullptr;
     settings_panel_ = nullptr;
     settings_title_ = nullptr;
     settings_view_row_ = nullptr;
@@ -501,15 +548,15 @@ void OtrDeviceScreen::destroy()
     screensaver_panel_ = nullptr;
     screensaver_title_ = nullptr;
     screensaver_hint_ = nullptr;
-    screensaver_bars_ = {};
+    screensaver_objects_ = {};
     rows_ = {};
     settings_visible_ = false;
     custom_url_editing_ = false;
-    screensaver_enabled_ = true;
+    screensaver_mode_ = ScreensaverMode::Wave;
     screensaver_active_ = false;
     custom_url_draft_.clear();
     view_mode_ = ViewMode::List;
-    theme_ = ThemePreset::Classic;
+    theme_ = ThemePreset::Console;
     screensaver_timeout_ = ScreensaverTimeout::Seconds30;
     settings_focus_ = SettingsItem::View;
     last_activity_ = {};
@@ -526,6 +573,12 @@ void OtrDeviceScreen::noteActivity()
 
 void OtrDeviceScreen::toggleScreensaver()
 {
+    if (screensaver_mode_ == ScreensaverMode::Off) {
+        screensaver_active_ = false;
+        syncScreensaverState();
+        return;
+    }
+
     screensaver_active_ = !screensaver_active_;
     last_activity_ = std::chrono::steady_clock::now();
     syncScreensaverState();
@@ -533,12 +586,31 @@ void OtrDeviceScreen::toggleScreensaver()
 
 void OtrDeviceScreen::setScreensaverEnabled(bool enabled)
 {
-    screensaver_enabled_ = enabled;
-    if (!screensaver_enabled_) {
+    screensaver_mode_ = enabled ? (screensaver_mode_ == ScreensaverMode::Off ? ScreensaverMode::Wave : screensaver_mode_)
+                                : ScreensaverMode::Off;
+    if (screensaver_mode_ == ScreensaverMode::Off) {
         screensaver_active_ = false;
         syncScreensaverState();
     }
     noteActivity();
+    syncSettingsLabels();
+}
+
+void OtrDeviceScreen::cycleScreensaverMode(int delta)
+{
+    constexpr int kModeCount = 6;
+    int index = static_cast<int>(screensaver_mode_);
+    index = (index + delta + kModeCount) % kModeCount;
+    screensaver_mode_ = static_cast<ScreensaverMode>(index);
+
+    if (screensaver_mode_ == ScreensaverMode::Off) {
+        screensaver_active_ = false;
+        syncScreensaverState();
+    }
+
+    noteActivity();
+    syncSettingsLabels();
+    syncSettingsFocus();
 }
 
 void OtrDeviceScreen::cycleScreensaverTimeout()
@@ -588,11 +660,12 @@ void OtrDeviceScreen::cycleView()
 void OtrDeviceScreen::cycleTheme()
 {
     switch (theme_) {
+        case ThemePreset::Console: theme_ = ThemePreset::Classic; break;
         case ThemePreset::Classic: theme_ = ThemePreset::Amber; break;
         case ThemePreset::Amber: theme_ = ThemePreset::Forest; break;
         case ThemePreset::Forest: theme_ = ThemePreset::Indigo; break;
         case ThemePreset::Indigo: theme_ = ThemePreset::Rose; break;
-        case ThemePreset::Rose: theme_ = ThemePreset::Classic; break;
+        case ThemePreset::Rose: theme_ = ThemePreset::Console; break;
     }
     syncSettingsLabels();
     syncSettingsFocus();
@@ -674,14 +747,7 @@ bool OtrDeviceScreen::handleSettingsKey(std::uint32_t key, PlaybackModel& playba
                 cycleTheme();
                 return true;
             case SettingsItem::Screensaver:
-                screensaver_enabled_ = !screensaver_enabled_;
-                if (!screensaver_enabled_) {
-                    screensaver_active_ = false;
-                    syncScreensaverState();
-                }
-                noteActivity();
-                syncSettingsLabels();
-                syncSettingsFocus();
+                cycleScreensaverMode(key == device_key::Left ? -1 : 1);
                 return true;
             case SettingsItem::Timeout:
                 cycleScreensaverTimeout();
@@ -801,7 +867,7 @@ void OtrDeviceScreen::syncSettingsLabels()
         lv_label_set_text(settings_theme_value_, themeName(theme_));
     }
     if (settings_screensaver_value_) {
-        lv_label_set_text(settings_screensaver_value_, screensaverLabel(screensaver_enabled_));
+        lv_label_set_text(settings_screensaver_value_, screensaverModeName(screensaver_mode_));
     }
     if (settings_timeout_value_) {
         lv_label_set_text(settings_timeout_value_, timeoutName(screensaver_timeout_));
@@ -816,13 +882,15 @@ void OtrDeviceScreen::syncSettingsLabels()
         } else {
             switch (settings_focus_) {
                 case SettingsItem::View:
-                    status = "View selected. Enter or ←/→ changes it.";
+                    status = "View selected. Enter or Left/Right changes it.";
                     break;
                 case SettingsItem::Theme:
-                    status = "Theme selected. Enter or ←/→ cycles it.";
+                    status = "Theme selected. Enter or Left/Right cycles it.";
                     break;
                 case SettingsItem::Screensaver:
-                    status = "Saver selected. Enter toggles it.";
+                    status = screensaver_mode_ == ScreensaverMode::Off
+                                 ? "Saver is off. Enter or Left/Right picks a mode."
+                                 : "Saver selected. Enter or Left/Right changes it.";
                     break;
                 case SettingsItem::Timeout:
                     status = "Timeout selected. Enter cycles it.";
@@ -892,31 +960,216 @@ void OtrDeviceScreen::syncScreensaverState()
     }
 }
 
-void OtrDeviceScreen::updateScreensaverBars()
+void OtrDeviceScreen::updateScreensaverEffect()
 {
     if (!screensaver_active_ || !screensaver_panel_) {
         return;
     }
 
     const auto now = std::chrono::steady_clock::now().time_since_epoch();
-    const float phase = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count()) / 220.0f;
-    const int mid_y = 88;
-    const int base_x = 56;
-    const int spacing = 26;
+    const float seconds = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count()) / 1000.0f;
     const ThemeColors theme = themeInfo(theme_).colors;
 
-    for (std::size_t i = 0; i < screensaver_bars_.size(); ++i) {
-        if (!screensaver_bars_[i]) {
-            continue;
+    if (screensaver_title_) {
+        lv_label_set_text(screensaver_title_, "OTRZero");
+    }
+    if (screensaver_hint_) {
+        lv_label_set_text(screensaver_hint_, screensaverModeName(screensaver_mode_));
+    }
+
+    auto setObject = [](lv_obj_t* obj, int x, int y, int w, int h, std::uint32_t color, bool round = true) {
+        if (!obj) {
+            return;
         }
-        const float wave = std::sin(phase + static_cast<float>(i) * 0.7f);
-        const int height = 10 + static_cast<int>((wave + 1.0f) * 14.0f);
-        const int x = base_x + static_cast<int>(i) * spacing;
-        const int y = mid_y + (18 - height);
-        lv_obj_set_pos(screensaver_bars_[i], x, y);
-        lv_obj_set_size(screensaver_bars_[i], 10, height);
-        lv_obj_set_style_bg_color(screensaver_bars_[i], colorFromHex(i % 2 == 0 ? theme.accent : theme.text), 0);
-        lv_obj_set_style_bg_opa(screensaver_bars_[i], LV_OPA_COVER, 0);
+        lv_obj_set_pos(obj, x, y);
+        lv_obj_set_size(obj, w, h);
+        lv_obj_set_style_radius(obj, round ? LV_RADIUS_CIRCLE : 2, 0);
+        lv_obj_set_style_bg_color(obj, colorFromHex(color), 0);
+        lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+    };
+
+    switch (screensaver_mode_) {
+        case ScreensaverMode::Off:
+            break;
+        case ScreensaverMode::Wave: {
+            const int mid_y = 88;
+            const int base_x = 46;
+            const int spacing = 25;
+            for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
+                const float wave = std::sin(seconds * 3.2f + static_cast<float>(i) * 0.7f);
+                const int height = 8 + static_cast<int>((wave + 1.0f) * 15.0f);
+                const int x = base_x + static_cast<int>(i) * spacing;
+                const int y = mid_y + (18 - height);
+                setObject(screensaver_objects_[i], x, y, 10, height, i % 2 == 0 ? theme.accent : theme.text, false);
+            }
+            break;
+        }
+        case ScreensaverMode::Matrix: {
+            const int top = 8;
+            const int area_height = 130;
+            const int base_x = 22;
+            const int spacing = 34;
+            for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
+                const float speed = 0.9f + static_cast<float>(i) * 0.08f;
+                const float phase = seconds * speed + static_cast<float>(i) * 0.22f;
+                const float wrapped = std::fmod(phase, 1.0f);
+                const int trail = 8 + static_cast<int>((1.0f - wrapped) * 18.0f);
+                const int y = top + static_cast<int>(wrapped * static_cast<float>(area_height));
+                const int x = base_x + static_cast<int>(i) * spacing;
+                setObject(screensaver_objects_[i], x, y, 5, trail, i % 3 == 0 ? theme.text : theme.accent, false);
+            }
+            break;
+        }
+        case ScreensaverMode::Orbit: {
+            const int cx = 160;
+            const int cy = 88;
+            for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
+                const float radius = 18.0f + static_cast<float>(i % 4) * 10.0f;
+                const float angle = seconds * (0.9f + static_cast<float>(i) * 0.06f) + static_cast<float>(i) * 0.9f;
+                const int x = cx + static_cast<int>(std::cos(angle) * radius);
+                const int y = cy + static_cast<int>(std::sin(angle * 1.3f) * (radius * 0.65f));
+                const int size = 5 + static_cast<int>(i % 3) * 2;
+                setObject(screensaver_objects_[i], x, y, size, size, i % 2 == 0 ? theme.accent : theme.text, true);
+            }
+            break;
+        }
+        case ScreensaverMode::Bounce: {
+            auto triangle = [](float value) {
+                float wrapped = std::fmod(value, 2.0f);
+                if (wrapped < 0.0f) {
+                    wrapped += 2.0f;
+                }
+                return wrapped < 1.0f ? wrapped : 2.0f - wrapped;
+            };
+
+            const int left = 20;
+            const int top = 34;
+            const int width = 280;
+            const int height = 100;
+            for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
+                const float sx = triangle(seconds * (0.55f + static_cast<float>(i) * 0.05f) + static_cast<float>(i) * 0.31f);
+                const float sy = triangle(seconds * (0.72f + static_cast<float>(i) * 0.04f) + static_cast<float>(i) * 0.47f);
+                const int size = 6 + static_cast<int>(i % 4) * 2;
+                const int x = left + static_cast<int>(sx * static_cast<float>(width - size));
+                const int y = top + static_cast<int>(sy * static_cast<float>(height - size));
+                setObject(screensaver_objects_[i], x, y, size, size, i % 2 == 0 ? theme.text : theme.accent, true);
+            }
+            break;
+        }
+        case ScreensaverMode::RetroGeometry: {
+            auto triangle = [](float value) {
+                float wrapped = std::fmod(value, 2.0f);
+                if (wrapped < 0.0f) {
+                    wrapped += 2.0f;
+                }
+                return wrapped < 1.0f ? wrapped : 2.0f - wrapped;
+            };
+
+            const int cx = 160;
+            const int cy = 88;
+            const float pulse = 0.5f + 0.5f * std::sin(seconds * 2.4f);
+
+            // Orbiting geometric shapes
+            for (std::size_t i = 0; i < 4 && i < screensaver_objects_.size(); ++i) {
+                const float radius = 20.0f + static_cast<float>(i) * 11.0f;
+                const float angle = seconds * (0.7f + static_cast<float>(i) * 0.12f) + static_cast<float>(i) * 1.4f;
+                const int x = cx + static_cast<int>(std::cos(angle) * radius);
+                const int y = cy + static_cast<int>(std::sin(angle * 1.2f) * radius * 0.7f);
+                const int size = 8 + static_cast<int>(pulse * 8.0f) + static_cast<int>(i % 2) * 3;
+                setObject(screensaver_objects_[i], x, y, size, size, i % 2 == 0 ? theme.accent : theme.text, i % 2 == 0);
+            }
+
+            // Horizontal/vertical scan lines
+            if (screensaver_objects_.size() > 4) {
+                const int y = 24 + static_cast<int>(triangle(seconds * 0.6f + 0.15f) * 112.0f);
+                setObject(screensaver_objects_[4], 22, y, 276, 2, theme.subdued, false);
+            }
+            if (screensaver_objects_.size() > 5) {
+                const int x = 28 + static_cast<int>(triangle(seconds * 0.45f + 0.6f) * 264.0f);
+                setObject(screensaver_objects_[5], x, 36, 2, 94, theme.accent, false);
+            }
+
+            // Pulsing geometry in the corners
+            if (screensaver_objects_.size() > 6) {
+                const int size = 10 + static_cast<int>(pulse * 10.0f);
+                setObject(screensaver_objects_[6], 38, 124 - static_cast<int>(pulse * 16.0f), size, size,
+                          theme.text, false);
+            }
+            if (screensaver_objects_.size() > 7) {
+                const int size = 8 + static_cast<int>((1.0f - pulse) * 12.0f);
+                setObject(screensaver_objects_[7], 272 - size, 44 + static_cast<int>(pulse * 22.0f), size, size,
+                          theme.accent, true);
+            }
+            break;
+        }
+    }
+}
+
+void OtrDeviceScreen::syncBatteryState(const BatterySnapshot& battery)
+{
+    auto setHidden = [](lv_obj_t* obj, bool hidden) {
+        if (!obj) {
+            return;
+        }
+        if (hidden) {
+            lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        }
+    };
+
+    const ThemeColors theme = themeInfo(theme_).colors;
+    const bool visible = battery.available;
+
+    setHidden(battery_frame_, !visible);
+    setHidden(battery_fill_, !visible);
+    setHidden(battery_tip_, !visible);
+    setHidden(battery_label_, !visible);
+    setHidden(battery_charge_, !visible || !battery.charging);
+
+    if (!visible) {
+        return;
+    }
+
+    const int percent = battery.percent >= 0 ? std::clamp(battery.percent, 0, 100) : -1;
+    const int inner_width = 18;
+    const int fill_width = percent < 0 ? 6 : std::max(2, (percent * inner_width) / 100);
+
+    if (battery_fill_) {
+        lv_obj_set_pos(battery_fill_, 1, 1);
+        lv_obj_set_size(battery_fill_, fill_width, 8);
+    }
+
+    std::uint32_t fill_color = theme.accent;
+    if (battery.charging) {
+        fill_color = 0x7ed48a;
+    } else if (percent >= 0 && percent < 20) {
+        fill_color = 0xd06a5d;
+    } else if (percent >= 0 && percent < 50) {
+        fill_color = 0xd8a24a;
+    }
+
+    if (battery_frame_) {
+        lv_obj_set_style_bg_color(battery_frame_, colorFromHex(theme.header), 0);
+        lv_obj_set_style_bg_opa(battery_frame_, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(battery_frame_, colorFromHex(theme.panel_border), 0);
+    }
+    if (battery_fill_) {
+        lv_obj_set_style_bg_color(battery_fill_, colorFromHex(fill_color), 0);
+        lv_obj_set_style_bg_opa(battery_fill_, LV_OPA_COVER, 0);
+    }
+    if (battery_tip_) {
+        lv_obj_set_style_bg_color(battery_tip_, colorFromHex(theme.panel_border), 0);
+        lv_obj_set_style_bg_opa(battery_tip_, LV_OPA_COVER, 0);
+    }
+    if (battery_label_) {
+        const std::string text = percent >= 0 ? (std::to_string(percent) + "%") : std::string("--");
+        lv_label_set_text(battery_label_, text.c_str());
+        lv_obj_set_style_text_color(battery_label_, colorFromHex(theme.text), 0);
+    }
+    if (battery_charge_) {
+        lv_label_set_text(battery_charge_, battery.charging ? "+" : "");
+        lv_obj_set_style_text_color(battery_charge_, colorFromHex(fill_color), 0);
     }
 }
 
@@ -1024,6 +1277,25 @@ void OtrDeviceScreen::applyTheme()
     if (settings_close_label_) {
         lv_obj_set_style_text_color(settings_close_label_, colorFromHex(theme.text), 0);
     }
+    if (battery_frame_) {
+        lv_obj_set_style_bg_color(battery_frame_, colorFromHex(theme.header), 0);
+        lv_obj_set_style_bg_opa(battery_frame_, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(battery_frame_, colorFromHex(theme.panel_border), 0);
+    }
+    if (battery_fill_) {
+        lv_obj_set_style_bg_color(battery_fill_, colorFromHex(theme.accent), 0);
+        lv_obj_set_style_bg_opa(battery_fill_, LV_OPA_COVER, 0);
+    }
+    if (battery_tip_) {
+        lv_obj_set_style_bg_color(battery_tip_, colorFromHex(theme.panel_border), 0);
+        lv_obj_set_style_bg_opa(battery_tip_, LV_OPA_COVER, 0);
+    }
+    if (battery_label_) {
+        lv_obj_set_style_text_color(battery_label_, colorFromHex(theme.text), 0);
+    }
+    if (battery_charge_) {
+        lv_obj_set_style_text_color(battery_charge_, colorFromHex(theme.accent), 0);
+    }
 
     lv_obj_set_style_bg_color(settings_close_, colorFromHex(theme.header), 0);
     lv_obj_set_style_bg_opa(settings_close_, LV_OPA_COVER, 0);
@@ -1097,20 +1369,24 @@ void OtrDeviceScreen::settingsCloseEvent(lv_event_t* event)
     }
 }
 
-void OtrDeviceScreen::render(const PlaybackModel& playback)
+void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapshot& battery)
 {
     if (!root_) {
         return;
     }
 
     const auto now = std::chrono::steady_clock::now();
-    if (screensaver_enabled_ && !screensaver_active_ && !settings_visible_) {
+    if (screensaver_mode_ != ScreensaverMode::Off && !screensaver_active_ && !settings_visible_) {
         const auto timeout = timeoutDuration(screensaver_timeout_);
         if (timeout.count() > 0 && last_activity_.time_since_epoch().count() > 0 &&
             now - last_activity_ >= timeout) {
             screensaver_active_ = true;
             syncScreensaverState();
         }
+    }
+    if (screensaver_mode_ == ScreensaverMode::Off && screensaver_active_) {
+        screensaver_active_ = false;
+        syncScreensaverState();
     }
 
     const PlaybackSnapshot snapshot = playback.snapshot();
@@ -1198,8 +1474,9 @@ void OtrDeviceScreen::render(const PlaybackModel& playback)
     syncSettingsVisibility();
     syncViewVisibility();
     syncSettingsLabels();
-    updateScreensaverBars();
+    updateScreensaverEffect();
     applyTheme();
+    syncBatteryState(battery);
 }
 
 }  // namespace otr

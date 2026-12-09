@@ -32,10 +32,14 @@ target_compile_definitions(${PROJECT_NAME}
     PRIVATE
         OTR_USE_LVGL=$<BOOL:${OTR_USE_LVGL}>
         OTR_USE_SDL=$<BOOL:${OTR_USE_SDL}>
+        LV_USE_SDL=$<BOOL:${OTR_USE_SDL}>
 )
 
 if(OTR_USE_LVGL)
     include(FetchContent)
+    if(OTR_USE_SDL)
+        find_package(SDL2 REQUIRED)
+    endif()
 
     # Match the CardputerZero example setup and keep the fetched LVGL build
     # lean: avoid the ARM Helium assembly path and skip demos/examples.
@@ -64,6 +68,7 @@ if(OTR_USE_LVGL)
         LV_CONF_INCLUDE_SIMPLE=1
         LV_USE_LINUX_FBDEV=1
         LV_USE_EVDEV=1
+        LV_USE_SDL=$<BOOL:${OTR_USE_SDL}>
     )
     target_include_directories(lvgl PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -80,6 +85,13 @@ if(OTR_USE_LVGL)
     endif()
     if(TARGET lvgl::lvgl_drivers)
         list(APPEND _otr_lvgl_link_libs lvgl::lvgl_drivers)
+    endif()
+    if(OTR_USE_SDL)
+        if(TARGET SDL2::SDL2)
+            list(APPEND _otr_lvgl_link_libs SDL2::SDL2)
+        else()
+            list(APPEND _otr_lvgl_link_libs ${SDL2_LIBRARIES})
+        endif()
     endif()
 
     target_link_libraries(${PROJECT_NAME}

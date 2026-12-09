@@ -35,11 +35,14 @@ int OtrDeviceApp::run()
     }
 
     graphics_.setKeyCallback([this](std::uint32_t key, bool pressed) { onKey(key, pressed); });
-    screen_.render(playback_);
+    battery_snapshot_ = battery_monitor_.poll();
+    last_battery_poll_ = std::chrono::steady_clock::now();
+    screen_.render(playback_, battery_snapshot_);
 
     while (!quit_requested_ && !graphics_.shouldClose()) {
         playback_.update();
-        screen_.render(playback_);
+        pollBatteryIfDue();
+        screen_.render(playback_, battery_snapshot_);
         (void)graphics_.frameDelta();
         lv_timer_handler();
         std::this_thread::sleep_for(std::chrono::milliseconds(16));
@@ -52,6 +55,16 @@ int OtrDeviceApp::run()
     (void)stations_;
     return 0;
 #endif
+}
+
+void OtrDeviceApp::pollBatteryIfDue()
+{
+    const auto now = std::chrono::steady_clock::now();
+    if (last_battery_poll_.time_since_epoch().count() == 0 ||
+        now - last_battery_poll_ >= std::chrono::seconds(2)) {
+        battery_snapshot_ = battery_monitor_.poll();
+        last_battery_poll_ = now;
+    }
 }
 
 void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
