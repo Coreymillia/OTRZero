@@ -130,7 +130,7 @@ int OtrApp::run()
 
 void OtrApp::printBanner() const
 {
-    std::cout << config_.app_name << " v0.1.0\n";
+    std::cout << config_.app_name << " v1.1.0\n";
     std::cout << "CardputerZero OTR radio UI shell\n\n";
 }
 

@@ -1,12 +1,12 @@
 {
   "package_name": "otrzero",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "app_name": "OTRZero",
   "bin_name": "otrzero",
   "description": "CardputerZero old-time radio streamer app",
   "store": {
     "summary": "Old-time radio streaming app for CardputerZero",
-    "description": "OTRZero is a CardputerZero app for browsing old-time radio stations and streaming them with simple play, stop, previous, next, volume, and mute controls. It is designed to live alongside other AppLaunch apps and keeps the interface focused on station selection and playback status.",
+    "description": "OTRZero is a CardputerZero app for browsing, searching, and streaming old-time radio stations. Search Radio Browser for new stations, save favorites, and customize your playlist, or switch to the shortwave-cabinet Radio view and enjoy full-screen screensavers.",
     "categories": ["Radio & Comms"],
     "screenshots": ["screenshot/otrzero-main.png"],
     "icon": "packaging/icon.png",

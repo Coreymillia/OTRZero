@@ -48,11 +48,11 @@ public:
 
     enum class ScreensaverMode {
         Off,
-        Wave,
-        Matrix,
+        Scope,
+        Rain,
         Orbit,
-        Bounce,
-        RetroGeometry,
+        Pulse,
+        Crt,
     };
 
     enum class ScreensaverTimeout {
@@ -136,7 +136,6 @@ private:
     lv_obj_t* settings_close_ = nullptr;
     lv_obj_t* settings_button_label_ = nullptr;
     lv_obj_t* settings_close_label_ = nullptr;
-    lv_obj_t* radio_knob_label_ = nullptr;
     lv_obj_t* station_ = nullptr;
     lv_obj_t* message_ = nullptr;
     lv_obj_t* footer_ = nullptr;
@@ -144,14 +143,13 @@ private:
     lv_obj_t* volume_label_ = nullptr;
     lv_obj_t* volume_bar_ = nullptr;
     lv_obj_t* radio_panel_ = nullptr;
+    lv_obj_t* radio_canvas_ = nullptr;
     lv_obj_t* radio_station_ = nullptr;
     lv_obj_t* radio_meta_ = nullptr;
-    lv_obj_t* radio_tuning_bar_ = nullptr;
-    lv_obj_t* radio_knob_ = nullptr;
+    lv_obj_t* radio_frequency_ = nullptr;
     lv_obj_t* radio_hint_ = nullptr;
     lv_obj_t* screensaver_panel_ = nullptr;
-    lv_obj_t* screensaver_title_ = nullptr;
-    lv_obj_t* screensaver_hint_ = nullptr;
+    lv_obj_t* screensaver_canvas_ = nullptr;
     lv_obj_t* search_panel_ = nullptr;
     lv_obj_t* search_title_ = nullptr;
     lv_obj_t* search_query_row_ = nullptr;
@@ -169,7 +167,17 @@ private:
     lv_obj_t* delete_title_ = nullptr;
     lv_obj_t* delete_station_ = nullptr;
     lv_obj_t* delete_hint_ = nullptr;
-    std::array<lv_obj_t*, 8> screensaver_objects_{};
+    std::vector<std::uint16_t> screensaver_buffer_;
+    std::chrono::steady_clock::time_point screensaver_last_frame_{};
+    std::vector<std::uint16_t> radio_buffer_;
+    std::chrono::steady_clock::time_point radio_last_frame_{};
+    bool radio_has_rendered_ = false;
+    ThemePreset radio_last_theme_ = ThemePreset::Console;
+    int radio_last_station_index_ = -1;
+    int radio_last_station_count_ = -1;
+    PlaybackState radio_last_state_ = PlaybackState::Stopped;
+    int radio_last_volume_ = -1;
+    bool radio_last_muted_ = false;
     std::array<Row, kVisibleRows> rows_{};
     std::array<Row, kSearchVisibleRows> search_rows_{};
     bool settings_visible_ = false;
@@ -186,7 +194,7 @@ private:
     bool delete_confirm_visible_ = false;
     std::string delete_target_key_;
     std::string delete_target_name_;
-    ScreensaverMode screensaver_mode_ = ScreensaverMode::Wave;
+    ScreensaverMode screensaver_mode_ = ScreensaverMode::Scope;
     bool screensaver_active_ = false;
     std::string custom_url_draft_;
     ViewMode view_mode_ = ViewMode::List;
@@ -219,6 +227,7 @@ private:
     void submitSearch();
     void pollSearch(const PlaybackModel& playback);
     void renderSearch();
+    void renderRadioView(const PlaybackModel& playback);
     void syncDeleteConfirmVisibility();
     void syncDeleteConfirmLabels();
     void closeDeleteConfirm();

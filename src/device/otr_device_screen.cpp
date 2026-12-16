@@ -29,8 +29,8 @@ constexpr int kVolumeOverlayHeight = 28;
 constexpr int kVolumeMax = 100;
 constexpr int kSettingsPanelWidth = 214;
 constexpr int kSettingsPanelHeight = 160;
-constexpr int kRadioPanelWidth = 290;
-constexpr int kRadioPanelHeight = 96;
+constexpr int kRadioViewWidth = 320;
+constexpr int kRadioViewHeight = 142;
 constexpr int kSearchPanelWidth = 288;
 constexpr int kSearchPanelHeight = 116;
 constexpr int kSearchResultsPanelWidth = 304;
@@ -86,6 +86,619 @@ const ThemeInfo& themeInfo(OtrDeviceScreen::ThemePreset theme)
     return themes.at(static_cast<std::size_t>(theme));
 }
 
+struct ScreenRgb {
+    int r = 0;
+    int g = 0;
+    int b = 0;
+};
+
+ScreenRgb rgbFromHex(std::uint32_t hex)
+{
+    return {static_cast<int>((hex >> 16) & 0xFF), static_cast<int>((hex >> 8) & 0xFF),
+            static_cast<int>(hex & 0xFF)};
+}
+
+ScreenRgb scaleRgb(const ScreenRgb& color, float factor)
+{
+    const auto clamp_channel = [](float value) {
+        return static_cast<int>(std::clamp(value, 0.0f, 255.0f) + 0.5f);
+    };
+    return {clamp_channel(static_cast<float>(color.r) * factor),
+            clamp_channel(static_cast<float>(color.g) * factor),
+            clamp_channel(static_cast<float>(color.b) * factor)};
+}
+
+std::uint16_t toRgb565(const ScreenRgb& color)
+{
+    return static_cast<std::uint16_t>(((color.r & 0xF8) << 8) | ((color.g & 0xFC) << 3) | (color.b >> 3));
+}
+
+std::uint16_t scaledColor565(const ScreenRgb& color, float factor)
+{
+    return toRgb565(scaleRgb(color, factor));
+}
+
+float hash01(int seed)
+{
+    const float value = std::sin(static_cast<float>(seed) * 12.9898f + 78.233f) * 43758.5453f;
+    return value - std::floor(value);
+}
+
+float triangleWave(float value)
+{
+    float wrapped = std::fmod(value, 2.0f);
+    if (wrapped < 0.0f) {
+        wrapped += 2.0f;
+    }
+    return wrapped < 1.0f ? wrapped : 2.0f - wrapped;
+}
+
+void putPixel(std::uint16_t* pixels, int x, int y, std::uint16_t color)
+{
+    if (static_cast<unsigned int>(x) < static_cast<unsigned int>(kScreenWidth) &&
+        static_cast<unsigned int>(y) < static_cast<unsigned int>(kScreenHeight)) {
+        pixels[y * kScreenWidth + x] = color;
+    }
+}
+
+void drawLine(std::uint16_t* pixels, int x0, int y0, int x1, int y1, std::uint16_t color)
+{
+    const int dx = std::abs(x1 - x0);
+    const int dy = -std::abs(y1 - y0);
+    const int sx = x0 < x1 ? 1 : -1;
+    const int sy = y0 < y1 ? 1 : -1;
+    int error = dx + dy;
+
+    while (true) {
+        putPixel(pixels, x0, y0, color);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        const int e2 = 2 * error;
+        if (e2 >= dy) {
+            error += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            error += dx;
+            y0 += sy;
+        }
+    }
+}
+
+void drawFilledRect(std::uint16_t* pixels, int x, int y, int w, int h, std::uint16_t color)
+{
+    for (int yy = y; yy < y + h; ++yy) {
+        for (int xx = x; xx < x + w; ++xx) {
+            putPixel(pixels, xx, yy, color);
+        }
+    }
+}
+
+void drawEllipseOutline(std::uint16_t* pixels, int cx, int cy, int rx, int ry, std::uint16_t color)
+{
+    const float pi = 3.14159265f;
+    const int steps = std::max(64, static_cast<int>(static_cast<float>(std::max(rx, ry)) * 6.0f));
+    for (int i = 0; i < steps; ++i) {
+        const float angle = (static_cast<float>(i) / static_cast<float>(steps)) * 2.0f * pi;
+        const int x = cx + static_cast<int>(std::cos(angle) * static_cast<float>(rx));
+        const int y = cy + static_cast<int>(std::sin(angle) * static_cast<float>(ry));
+        putPixel(pixels, x, y, color);
+    }
+}
+
+void fillScreen(std::uint16_t* pixels, std::uint16_t color)
+{
+    std::fill(pixels, pixels + kScreenWidth * kScreenHeight, color);
+}
+
+void drawScreensaverScope(std::uint16_t* pixels, const ThemeColors& theme, float seconds)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    fillScreen(pixels, toRgb565(bg));
+
+    const std::uint16_t grid_color = scaledColor565(subdued, 0.18f);
+    for (int y = 20; y < kScreenHeight; y += 20) {
+        drawLine(pixels, 0, y, kScreenWidth - 1, y, grid_color);
+    }
+    for (int x = 40; x < kScreenWidth; x += 40) {
+        drawLine(pixels, x, 0, x, kScreenHeight - 1, grid_color);
+    }
+    drawLine(pixels, 0, kScreenHeight / 2, kScreenWidth - 1, kScreenHeight / 2,
+             scaledColor565(subdued, 0.45f));
+
+    struct WaveLayer {
+        float amplitude;
+        float cycles;
+        float speed;
+        float phase;
+        ScreenRgb color;
+    };
+    const std::array<WaveLayer, 3> layers{{
+        {68.0f, 1.25f, 1.7f, 0.0f, accent},
+        {44.0f, 2.1f, -2.2f, 1.3f, text},
+        {26.0f, 3.1f, 2.8f, 2.6f, subdued},
+    }};
+
+    const float pi = 3.14159265f;
+    for (const WaveLayer& layer : layers) {
+        const std::uint16_t main_color = toRgb565(layer.color);
+        const std::uint16_t glow_color = scaledColor565(layer.color, 0.28f);
+        int prev_y = kScreenHeight / 2;
+        for (int x = 0; x < kScreenWidth; ++x) {
+            const float t = static_cast<float>(x) / static_cast<float>(kScreenWidth - 1);
+            const float modulation =
+                0.72f + 0.28f * std::sin(seconds * 0.8f + t * 6.0f + layer.phase);
+            const float primary = std::sin(t * 2.0f * pi * layer.cycles + seconds * layer.speed + layer.phase);
+            const float secondary =
+                std::sin(t * 2.0f * pi * layer.cycles * 0.5f - seconds * layer.speed * 0.6f);
+            const float y_value = static_cast<float>(kScreenHeight / 2) +
+                                  primary * layer.amplitude * modulation +
+                                  secondary * layer.amplitude * 0.16f;
+            const int y = std::clamp(static_cast<int>(std::lround(y_value)), 1, kScreenHeight - 2);
+            if (x > 0) {
+                drawLine(pixels, x - 1, prev_y, x, y, main_color);
+                drawLine(pixels, x - 1, prev_y - 1, x, y - 1, glow_color);
+                drawLine(pixels, x - 1, prev_y + 1, x, y + 1, glow_color);
+            } else {
+                putPixel(pixels, x, y, main_color);
+                putPixel(pixels, x, y - 1, glow_color);
+                putPixel(pixels, x, y + 1, glow_color);
+            }
+            prev_y = y;
+        }
+    }
+
+    const int sweep_x = static_cast<int>(std::fmod(seconds * 78.0f, static_cast<float>(kScreenWidth)));
+    drawLine(pixels, sweep_x, 0, sweep_x, kScreenHeight - 1, scaledColor565(accent, 0.18f));
+    if (sweep_x + 1 < kScreenWidth) {
+        drawLine(pixels, sweep_x + 1, 0, sweep_x + 1, kScreenHeight - 1, scaledColor565(accent, 0.09f));
+    }
+}
+
+void drawScreensaverRain(std::uint16_t* pixels, const ThemeColors& theme, float seconds)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    fillScreen(pixels, toRgb565(bg));
+
+    constexpr int kColumns = 32;
+    for (int column = 0; column < kColumns; ++column) {
+        const float h1 = hash01(column * 13 + 1);
+        const float h2 = hash01(column * 7 + 3);
+        const float h3 = hash01(column * 5 + 5);
+        const int x = column * 10 + static_cast<int>(h1 * 5.0f);
+        const int width = h1 > 0.55f ? 2 : 1;
+        const float speed = 22.0f + h2 * 52.0f;
+        const float trail_length = 12.0f + h1 * 32.0f;
+        const float range = static_cast<float>(kScreenHeight) + trail_length;
+        const float head_y = std::fmod(seconds * speed + h3 * range, range) - trail_length;
+        const int trail_pixels = static_cast<int>(trail_length);
+
+        for (int step = 0; step < trail_pixels; ++step) {
+            const int y = static_cast<int>(head_y) - step;
+            if (y < 0 || y >= kScreenHeight) {
+                continue;
+            }
+            const float ratio = 1.0f - (static_cast<float>(step) / trail_length);
+            ScreenRgb color;
+            if (step == 0) {
+                color = scaleRgb(text, 0.95f);
+            } else if (step < 3) {
+                color = scaleRgb(accent, 0.8f);
+            } else {
+                color = scaleRgb(accent, 0.08f + ratio * ratio * 0.7f);
+            }
+            const std::uint16_t color565 = toRgb565(color);
+            putPixel(pixels, x, y, color565);
+            if (width > 1) {
+                putPixel(pixels, x + 1, y, color565);
+            }
+        }
+    }
+}
+
+void drawScreensaverOrbit(std::uint16_t* pixels, const ThemeColors& theme, float seconds)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    fillScreen(pixels, toRgb565(bg));
+
+    const int cx = kScreenWidth / 2;
+    const int cy = kScreenHeight / 2;
+    const std::uint16_t ring_color = scaledColor565(subdued, 0.30f);
+    drawEllipseOutline(pixels, cx, cy, 48, 25, ring_color);
+    drawEllipseOutline(pixels, cx, cy, 95, 49, ring_color);
+    drawEllipseOutline(pixels, cx, cy, 143, 74, ring_color);
+
+    for (int i = 0; i < 32; ++i) {
+        const int x = static_cast<int>(hash01(i * 3 + 11) * static_cast<float>(kScreenWidth));
+        const int y = static_cast<int>(hash01(i * 3 + 12) * static_cast<float>(kScreenHeight));
+        const float twinkle =
+            0.20f + 0.80f * (0.5f + 0.5f * std::sin(seconds * (0.7f + hash01(i * 3 + 13) * 1.8f) + i));
+        putPixel(pixels, x, y, scaledColor565(i % 3 == 0 ? text : subdued, 0.18f + twinkle * 0.6f));
+    }
+
+    for (int i = 0; i < 18; ++i) {
+        const float h1 = hash01(i * 17 + 101);
+        const float h2 = hash01(i * 17 + 102);
+        const float h3 = hash01(i * 17 + 103);
+        const float rx = 34.0f + h1 * 118.0f;
+        const float ry = 12.0f + h2 * 68.0f;
+        const float direction = (i % 2 == 0) ? 1.0f : -1.0f;
+        const float speed = direction * (0.35f + h3 * 0.9f);
+        const float angle = seconds * speed + h2 * 6.2831853f;
+        const ScreenRgb base = (i % 4 == 0) ? text : accent;
+
+        for (int trail = 0; trail < 9; ++trail) {
+            const float trail_angle = angle - direction * 0.045f * static_cast<float>(trail);
+            const int x = cx + static_cast<int>(std::cos(trail_angle) * rx);
+            const int y = cy + static_cast<int>(std::sin(trail_angle) * ry);
+            const float fade = 1.0f - static_cast<float>(trail) / 9.0f;
+            const std::uint16_t color = scaledColor565(base, 0.12f + fade * fade * 0.88f);
+            if (trail == 0) {
+                drawFilledRect(pixels, x - 1, y - 1, 3, 3, color);
+            } else if (trail < 3) {
+                drawFilledRect(pixels, x, y, 2, 2, color);
+            } else {
+                putPixel(pixels, x, y, color);
+            }
+        }
+    }
+
+    const int pulse = 4 + static_cast<int>(2.0f * (0.5f + 0.5f * std::sin(seconds * 2.2f)));
+    drawFilledRect(pixels, cx - pulse / 2, cy - pulse / 2, pulse, pulse, scaledColor565(text, 0.8f));
+}
+
+void drawScreensaverPulse(std::uint16_t* pixels, const ThemeColors& theme, float seconds)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    fillScreen(pixels, toRgb565(bg));
+
+    const std::uint16_t grid_color = scaledColor565(subdued, 0.14f);
+    for (int y = 34; y < kScreenHeight; y += 34) {
+        drawLine(pixels, 0, y, kScreenWidth - 1, y, grid_color);
+    }
+    for (int x = 40; x < kScreenWidth; x += 40) {
+        drawLine(pixels, x, 0, x, kScreenHeight - 1, grid_color);
+    }
+
+    for (int i = 0; i < 6; ++i) {
+        const float h1 = hash01(i * 31 + 201);
+        const float h2 = hash01(i * 31 + 202);
+        const float h3 = hash01(i * 31 + 203);
+        const float speed_x = 35.0f + h1 * 45.0f;
+        const float speed_y = 28.0f + h2 * 42.0f;
+        const float offset_x = h3;
+        const float offset_y = hash01(i * 31 + 204);
+        const ScreenRgb base = (i % 3 == 0) ? text : accent;
+
+        for (int trail = 12; trail >= 0; --trail) {
+            const float t = seconds - static_cast<float>(trail) * 0.028f;
+            const float x_norm = triangleWave(t * speed_x / static_cast<float>(kScreenWidth - 8) + offset_x);
+            const float y_norm = triangleWave(t * speed_y / static_cast<float>(kScreenHeight - 8) + offset_y);
+            const int x = 4 + static_cast<int>(x_norm * static_cast<float>(kScreenWidth - 8));
+            const int y = 4 + static_cast<int>(y_norm * static_cast<float>(kScreenHeight - 8));
+            const float fade = 1.0f - static_cast<float>(trail) / 13.0f;
+            const std::uint16_t color = scaledColor565(base, 0.10f + fade * fade * 0.9f);
+            const int size = trail == 0 ? 4 : (trail < 3 ? 3 : 2);
+            drawFilledRect(pixels, x - size / 2, y - size / 2, size, size, color);
+        }
+    }
+}
+
+void drawScreensaverCrt(std::uint16_t* pixels, const ThemeColors& theme, float seconds)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    fillScreen(pixels, toRgb565(bg));
+
+    const std::uint16_t scanline = scaledColor565(subdued, 0.16f);
+    for (int y = 0; y < kScreenHeight; y += 4) {
+        drawLine(pixels, 0, y, kScreenWidth - 1, y, scanline);
+    }
+
+    const int cx = kScreenWidth / 2;
+    const int cy = kScreenHeight / 2;
+    const std::uint16_t frame_color = scaledColor565(accent, 0.42f);
+    drawLine(pixels, 2, 2, kScreenWidth - 3, 2, frame_color);
+    drawLine(pixels, 2, kScreenHeight - 3, kScreenWidth - 3, kScreenHeight - 3, frame_color);
+    drawLine(pixels, 2, 2, 2, kScreenHeight - 3, frame_color);
+    drawLine(pixels, kScreenWidth - 3, 2, kScreenWidth - 3, kScreenHeight - 3, frame_color);
+
+    const std::uint16_t grid_color = scaledColor565(subdued, 0.38f);
+    drawLine(pixels, cx, 2, cx, kScreenHeight - 3, grid_color);
+    drawLine(pixels, 2, cy, kScreenWidth - 3, cy, grid_color);
+    drawEllipseOutline(pixels, cx, cy, 22, 12, grid_color);
+    drawEllipseOutline(pixels, cx, cy, 46, 24, grid_color);
+    drawEllipseOutline(pixels, cx, cy, 72, 37, grid_color);
+
+    const float sweep_angle = seconds * 1.15f;
+    for (int tail = 3; tail >= 0; --tail) {
+        const float angle = sweep_angle - static_cast<float>(tail) * 0.075f;
+        const int end_x = cx + static_cast<int>(std::cos(angle) * 220.0f);
+        const int end_y = cy + static_cast<int>(std::sin(angle) * 220.0f);
+        drawLine(pixels, cx, cy, end_x, end_y, scaledColor565(accent, 0.72f - static_cast<float>(tail) * 0.16f));
+    }
+
+    for (int i = 0; i < 5; ++i) {
+        const float blip_angle = static_cast<float>(i) * 1.37f + 0.4f;
+        const int blip_x = cx + static_cast<int>(std::cos(blip_angle) * (18.0f + static_cast<float>(i) * 11.0f));
+        const int blip_y = cy + static_cast<int>(std::sin(blip_angle) * (10.0f + static_cast<float>(i) * 6.0f));
+        const float pulse = 0.45f + 0.55f * (0.5f + 0.5f * std::sin(seconds * 3.0f + static_cast<float>(i)));
+        drawFilledRect(pixels, blip_x - 1, blip_y - 1, 3, 3, scaledColor565(text, 0.35f + pulse * 0.65f));
+    }
+
+    const int scan_y = static_cast<int>(std::fmod(seconds * 42.0f, static_cast<float>(kScreenHeight)));
+    drawLine(pixels, 0, scan_y, kScreenWidth - 1, scan_y, scaledColor565(text, 0.65f));
+    if (scan_y > 0) {
+        drawLine(pixels, 0, scan_y - 1, kScreenWidth - 1, scan_y - 1, scaledColor565(accent, 0.22f));
+    }
+    if (scan_y + 1 < kScreenHeight) {
+        drawLine(pixels, 0, scan_y + 1, kScreenWidth - 1, scan_y + 1, scaledColor565(accent, 0.16f));
+    }
+}
+
+void radioPutPixel(std::uint16_t* pixels, int x, int y, std::uint16_t color)
+{
+    if (static_cast<unsigned int>(x) < static_cast<unsigned int>(kRadioViewWidth) &&
+        static_cast<unsigned int>(y) < static_cast<unsigned int>(kRadioViewHeight)) {
+        pixels[y * kRadioViewWidth + x] = color;
+    }
+}
+
+void radioFillScreen(std::uint16_t* pixels, std::uint16_t color)
+{
+    std::fill(pixels, pixels + kRadioViewWidth * kRadioViewHeight, color);
+}
+
+void radioDrawLine(std::uint16_t* pixels, int x0, int y0, int x1, int y1, std::uint16_t color)
+{
+    const int dx = std::abs(x1 - x0);
+    const int dy = -std::abs(y1 - y0);
+    const int sx = x0 < x1 ? 1 : -1;
+    const int sy = y0 < y1 ? 1 : -1;
+    int error = dx + dy;
+
+    while (true) {
+        radioPutPixel(pixels, x0, y0, color);
+        if (x0 == x1 && y0 == y1) {
+            break;
+        }
+        const int e2 = 2 * error;
+        if (e2 >= dy) {
+            error += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx) {
+            error += dx;
+            y0 += sy;
+        }
+    }
+}
+
+void radioFillRect(std::uint16_t* pixels, int x, int y, int w, int h, std::uint16_t color)
+{
+    for (int yy = y; yy < y + h; ++yy) {
+        for (int xx = x; xx < x + w; ++xx) {
+            radioPutPixel(pixels, xx, yy, color);
+        }
+    }
+}
+
+void radioDrawRectOutline(std::uint16_t* pixels, int x, int y, int w, int h, std::uint16_t color)
+{
+    radioDrawLine(pixels, x, y, x + w - 1, y, color);
+    radioDrawLine(pixels, x, y + h - 1, x + w - 1, y + h - 1, color);
+    radioDrawLine(pixels, x, y, x, y + h - 1, color);
+    radioDrawLine(pixels, x + w - 1, y, x + w - 1, y + h - 1, color);
+}
+
+void radioFillCircle(std::uint16_t* pixels, int cx, int cy, int radius, std::uint16_t color)
+{
+    for (int dy = -radius; dy <= radius; ++dy) {
+        const int span = static_cast<int>(std::sqrt(static_cast<float>(radius * radius - dy * dy)) + 0.5f);
+        for (int dx = -span; dx <= span; ++dx) {
+            radioPutPixel(pixels, cx + dx, cy + dy, color);
+        }
+    }
+}
+
+void radioDrawCircleOutline(std::uint16_t* pixels, int cx, int cy, int radius, std::uint16_t color)
+{
+    const float pi = 3.14159265f;
+    const int steps = std::max(32, radius * 6);
+    for (int i = 0; i < steps; ++i) {
+        const float angle = (static_cast<float>(i) / static_cast<float>(steps)) * 2.0f * pi;
+        radioPutPixel(pixels, cx + static_cast<int>(std::cos(angle) * static_cast<float>(radius)),
+                      cy + static_cast<int>(std::sin(angle) * static_cast<float>(radius)), color);
+    }
+}
+
+void drawRadioCabinet(std::uint16_t* pixels,
+                      const ThemeColors& theme,
+                      float seconds,
+                      int station_index,
+                      int station_count,
+                      PlaybackState state,
+                      int volume,
+                      bool muted)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb panel = rgbFromHex(theme.panel);
+    const ScreenRgb border = rgbFromHex(theme.panel_border);
+    const ScreenRgb trim = rgbFromHex(theme.knob);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    const ScreenRgb dial = rgbFromHex(theme.dial);
+    const ScreenRgb overlay = rgbFromHex(theme.overlay);
+    const ScreenRgb knob = rgbFromHex(theme.knob);
+    const ScreenRgb bar_main = rgbFromHex(theme.bar_main);
+    const ScreenRgb bar_indicator = rgbFromHex(theme.bar_indicator);
+
+    // Cabinet frame and faceplate.
+    radioFillScreen(pixels, toRgb565(scaleRgb(trim, 0.72f)));
+    radioFillRect(pixels, 4, 4, kRadioViewWidth - 8, kRadioViewHeight - 8, toRgb565(panel));
+    radioDrawRectOutline(pixels, 4, 4, kRadioViewWidth - 8, kRadioViewHeight - 8, scaledColor565(text, 0.18f));
+    radioDrawLine(pixels, 5, kRadioViewHeight - 6, kRadioViewWidth - 6, kRadioViewHeight - 6,
+                  scaledColor565(bg, 0.75f));
+    radioDrawLine(pixels, kRadioViewWidth - 6, 5, kRadioViewWidth - 6, kRadioViewHeight - 6,
+                  scaledColor565(bg, 0.75f));
+
+    // Dial window with frequency scale and needle.
+    const int dial_x = 10;
+    const int dial_y = 8;
+    const int dial_w = 186;
+    const int dial_h = 66;
+    radioFillRect(pixels, dial_x, dial_y, dial_w, dial_h, toRgb565(dial));
+    radioDrawRectOutline(pixels, dial_x, dial_y, dial_w, dial_h, scaledColor565(border, 0.95f));
+    radioDrawRectOutline(pixels, dial_x + 2, dial_y + 2, dial_w - 4, dial_h - 4,
+                         scaledColor565(trim, 0.55f));
+    radioDrawLine(pixels, dial_x + 4, dial_y + 3, dial_x + dial_w - 5, dial_y + 3,
+                  scaledColor565(text, 0.16f));
+
+    const int scale_y = dial_y + 44;
+    radioDrawLine(pixels, dial_x + 8, scale_y, dial_x + dial_w - 8, scale_y,
+                  scaledColor565(subdued, 0.70f));
+    constexpr int kTickCount = 32;
+    for (int i = 0; i <= kTickCount; ++i) {
+        const int tick_x = dial_x + 8 + (i * (dial_w - 16)) / kTickCount;
+        const bool major = (i % 4) == 0;
+        const int tick_h = major ? 9 : 5;
+        const std::uint16_t tick_color =
+            major ? scaledColor565(text, 0.75f) : scaledColor565(subdued, 0.55f);
+        radioDrawLine(pixels, tick_x, scale_y, tick_x, scale_y - tick_h, tick_color);
+        if (major) {
+            radioDrawLine(pixels, tick_x, scale_y + 1, tick_x, scale_y + 3,
+                          scaledColor565(subdued, 0.35f));
+        }
+    }
+    for (int i = 0; i < 4; ++i) {
+        const int band_x = dial_x + 12 + i * 44;
+        radioDrawLine(pixels, band_x, dial_y + 9, band_x + 28, dial_y + 9,
+                      scaledColor565(subdued, 0.25f));
+    }
+
+    const float norm = station_count > 1
+                           ? std::clamp(static_cast<float>(station_index) /
+                                            static_cast<float>(station_count - 1),
+                                        0.0f, 1.0f)
+                           : 0.5f;
+    const float sway = state == PlaybackState::Playing ? std::sin(seconds * 2.4f) * 0.7f : 0.0f;
+    const int needle_x = std::clamp(static_cast<int>(std::lround(
+                                        static_cast<float>(dial_x + 8) + norm * static_cast<float>(dial_w - 16) + sway)),
+                                    dial_x + 7, dial_x + dial_w - 8);
+    radioDrawLine(pixels, needle_x - 1, dial_y + 5, needle_x - 1, scale_y + 4,
+                  scaledColor565(accent, 0.22f));
+    radioDrawLine(pixels, needle_x + 1, dial_y + 5, needle_x + 1, scale_y + 4,
+                  scaledColor565(accent, 0.22f));
+    radioDrawLine(pixels, needle_x, dial_y + 5, needle_x, scale_y + 4,
+                  scaledColor565(bar_indicator, 0.98f));
+    radioFillRect(pixels, needle_x - 1, dial_y + 4, 3, 4, toRgb565(scaleRgb(text, 0.95f)));
+
+    // Speaker grille.
+    const int grille_x = 204;
+    const int grille_y = 8;
+    const int grille_w = 104;
+    const int grille_h = 58;
+    radioFillRect(pixels, grille_x, grille_y, grille_w, grille_h, toRgb565(scaleRgb(overlay, 0.90f)));
+    radioDrawRectOutline(pixels, grille_x, grille_y, grille_w, grille_h, scaledColor565(border, 0.95f));
+    radioDrawRectOutline(pixels, grille_x + 2, grille_y + 2, grille_w - 4, grille_h - 4,
+                         scaledColor565(trim, 0.65f));
+    for (int slot = 0; slot < 5; ++slot) {
+        const int slot_x = grille_x + 12;
+        const int slot_y = grille_y + 7 + slot * 10;
+        const int slot_w = grille_w - 24;
+        const int slot_h = 5;
+        radioFillRect(pixels, slot_x, slot_y, slot_w, slot_h, toRgb565(scaleRgb(bg, 0.82f)));
+        radioDrawLine(pixels, slot_x, slot_y, slot_x + slot_w - 1, slot_y,
+                      scaledColor565(subdued, 0.28f));
+        radioDrawLine(pixels, slot_x, slot_y + slot_h - 1, slot_x + slot_w - 1, slot_y + slot_h - 1,
+                      scaledColor565(trim, 0.35f));
+    }
+
+    // Signal/VU meter.
+    const int meter_x = 204;
+    const int meter_y = 72;
+    const int meter_w = 104;
+    const int meter_h = 14;
+    radioFillRect(pixels, meter_x, meter_y, meter_w, meter_h, toRgb565(scaleRgb(overlay, 0.95f)));
+    radioDrawRectOutline(pixels, meter_x, meter_y, meter_w, meter_h, scaledColor565(border, 0.95f));
+    const float volume_factor = muted ? 0.0f : std::clamp(static_cast<float>(volume) / 100.0f, 0.0f, 1.0f);
+    float level = 0.07f;
+    if (state == PlaybackState::Playing) {
+        level = 0.25f + 0.55f * volume_factor + 0.18f * (0.5f + 0.5f * std::sin(seconds * 4.7f)) +
+                0.06f * std::sin(seconds * 9.1f);
+    } else if (state == PlaybackState::Paused) {
+        level = 0.15f + 0.15f * volume_factor;
+    }
+    level = std::clamp(level, 0.0f, 1.0f);
+    constexpr int kSegments = 12;
+    const int lit_segments = std::clamp(static_cast<int>(std::lround(level * kSegments)), 0, kSegments);
+    for (int i = 0; i < kSegments; ++i) {
+        const int seg_x = meter_x + 5 + i * 8;
+        const bool on = i < lit_segments;
+        const ScreenRgb seg_color = on ? (i >= 9 ? accent : bar_indicator) : scaleRgb(bar_main, 0.55f);
+        radioFillRect(pixels, seg_x, meter_y + 4, 6, 6,
+                      toRgb565(scaleRgb(seg_color, on ? 0.95f : 0.55f)));
+    }
+
+    // Indicator lamp.
+    const int lamp_x = 224;
+    const int lamp_y = 108;
+    const bool lamp_on = state == PlaybackState::Playing;
+    if (lamp_on) {
+        const float pulse = 0.78f + 0.22f * (0.5f + 0.5f * std::sin(seconds * 3.4f));
+        radioFillCircle(pixels, lamp_x, lamp_y, 9, scaledColor565(accent, 0.12f * pulse));
+        radioFillCircle(pixels, lamp_x, lamp_y, 6, scaledColor565(accent, 0.35f * pulse));
+        radioFillCircle(pixels, lamp_x, lamp_y, 4, scaledColor565(text, 0.70f * pulse));
+    } else {
+        radioFillCircle(pixels, lamp_x, lamp_y, 6, scaledColor565(bar_main, 0.65f));
+        radioFillCircle(pixels, lamp_x, lamp_y, 4, scaledColor565(subdued, 0.25f));
+    }
+    radioDrawCircleOutline(pixels, lamp_x, lamp_y, 7, scaledColor565(border, 0.85f));
+
+    // Tuning knob with pointer.
+    const int knob_x = 276;
+    const int knob_y = 111;
+    const int knob_r = 19;
+    for (int i = 0; i <= 10; ++i) {
+        const float angle = (-135.0f + static_cast<float>(i) * 27.0f) * 3.14159265f / 180.0f;
+        const int x1 = knob_x + static_cast<int>(std::cos(angle) * static_cast<float>(knob_r + 2));
+        const int y1 = knob_y + static_cast<int>(std::sin(angle) * static_cast<float>(knob_r + 2));
+        const int x2 = knob_x + static_cast<int>(std::cos(angle) * static_cast<float>(knob_r + 4));
+        const int y2 = knob_y + static_cast<int>(std::sin(angle) * static_cast<float>(knob_r + 4));
+        radioDrawLine(pixels, x1, y1, x2, y2, scaledColor565(subdued, 0.42f));
+    }
+    radioFillCircle(pixels, knob_x, knob_y, knob_r + 2, scaledColor565(trim, 0.85f));
+    radioFillCircle(pixels, knob_x, knob_y, knob_r, toRgb565(knob));
+    radioDrawCircleOutline(pixels, knob_x, knob_y, knob_r + 1, scaledColor565(border, 0.90f));
+    radioFillCircle(pixels, knob_x, knob_y, knob_r - 9, toRgb565(scaleRgb(knob, 0.55f)));
+    radioDrawCircleOutline(pixels, knob_x, knob_y, knob_r - 9, scaledColor565(border, 0.55f));
+    const float knob_jitter = state == PlaybackState::Playing ? std::sin(seconds * 2.1f) * 0.025f : 0.0f;
+    const float knob_angle = (-135.0f + norm * 270.0f) * 3.14159265f / 180.0f + knob_jitter;
+    const int pointer_x0 = knob_x + static_cast<int>(std::cos(knob_angle) * 4.0f);
+    const int pointer_y0 = knob_y + static_cast<int>(std::sin(knob_angle) * 4.0f);
+    const int pointer_x1 = knob_x + static_cast<int>(std::cos(knob_angle) * static_cast<float>(knob_r - 5));
+    const int pointer_y1 = knob_y + static_cast<int>(std::sin(knob_angle) * static_cast<float>(knob_r - 5));
+    radioDrawLine(pixels, pointer_x0, pointer_y0, pointer_x1, pointer_y1, scaledColor565(text, 0.95f));
+    radioFillCircle(pixels, knob_x, knob_y, 3, toRgb565(accent));
+
+    radioDrawLine(pixels, 12, 77, 196, 77, scaledColor565(border, 0.45f));
+}
+
 }  // namespace
 
 const char* OtrDeviceScreen::stateLabel(PlaybackState state)
@@ -117,13 +730,13 @@ const char* OtrDeviceScreen::screensaverModeName(ScreensaverMode mode)
 {
     switch (mode) {
         case ScreensaverMode::Off: return "Off";
-        case ScreensaverMode::Wave: return "Wave";
-        case ScreensaverMode::Matrix: return "Matrix";
+        case ScreensaverMode::Scope: return "Scope";
+        case ScreensaverMode::Rain: return "Rain";
         case ScreensaverMode::Orbit: return "Orbit";
-        case ScreensaverMode::Bounce: return "Bounce";
-        case ScreensaverMode::RetroGeometry: return "Retro";
+        case ScreensaverMode::Pulse: return "Pulse";
+        case ScreensaverMode::Crt: return "CRT";
     }
-    return "Wave";
+    return "Scope";
 }
 
 const char* OtrDeviceScreen::timeoutName(ScreensaverTimeout timeout)
@@ -300,7 +913,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_align(screensaver_label, LV_ALIGN_LEFT_MID, 0, 0);
 
     settings_screensaver_value_ = lv_label_create(settings_screensaver_row_);
-    lv_label_set_text(settings_screensaver_value_, "Wave");
+    lv_label_set_text(settings_screensaver_value_, "Scope");
     lv_obj_set_style_text_font(settings_screensaver_value_, &lv_font_montserrat_10, 0);
     lv_obj_align(settings_screensaver_value_, LV_ALIGN_RIGHT_MID, 0, 0);
 
@@ -547,27 +1160,41 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
 
     radio_panel_ = lv_obj_create(root_);
     lv_obj_remove_style_all(radio_panel_);
-    lv_obj_set_size(radio_panel_, kRadioPanelWidth, kRadioPanelHeight);
-    lv_obj_set_style_radius(radio_panel_, 10, 0);
-    lv_obj_set_style_border_width(radio_panel_, 1, 0);
-    lv_obj_set_style_pad_all(radio_panel_, 8, 0);
+    lv_obj_set_size(radio_panel_, kRadioViewWidth, kRadioViewHeight);
+    lv_obj_align(radio_panel_, LV_ALIGN_TOP_LEFT, 0, kHeaderHeight);
     lv_obj_clear_flag(radio_panel_, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(radio_panel_, LV_OBJ_FLAG_HIDDEN);
 
+    radio_buffer_.resize(static_cast<std::size_t>(kRadioViewWidth) * static_cast<std::size_t>(kRadioViewHeight));
+    radio_canvas_ = lv_canvas_create(radio_panel_);
+    lv_obj_remove_style_all(radio_canvas_);
+    lv_obj_set_size(radio_canvas_, kRadioViewWidth, kRadioViewHeight);
+    lv_obj_align(radio_canvas_, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_clear_flag(radio_canvas_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_canvas_set_buffer(radio_canvas_, radio_buffer_.data(), kRadioViewWidth, kRadioViewHeight,
+                         LV_COLOR_FORMAT_RGB565);
+
+    radio_frequency_ = lv_label_create(radio_panel_);
+    lv_label_set_text(radio_frequency_, "SW 11.780 MHz");
+    lv_obj_set_style_text_font(radio_frequency_, &lv_font_montserrat_10, 0);
+    lv_obj_align(radio_frequency_, LV_ALIGN_TOP_LEFT, 16, 14);
+
     radio_station_ = lv_label_create(radio_panel_);
     lv_label_set_text(radio_station_, "1940s Radio");
+    lv_label_set_long_mode(radio_station_, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(radio_station_, 178);
     lv_obj_set_style_text_font(radio_station_, &lv_font_montserrat_16, 0);
-    lv_obj_align(radio_station_, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_align(radio_station_, LV_ALIGN_TOP_LEFT, 14, 80);
 
     radio_meta_ = lv_label_create(radio_panel_);
-    lv_label_set_text(radio_meta_, "Tuned and ready");
+    lv_label_set_text(radio_meta_, "Stopped • 1/1");
     lv_obj_set_style_text_font(radio_meta_, &lv_font_montserrat_10, 0);
-    lv_obj_align(radio_meta_, LV_ALIGN_TOP_LEFT, 0, 20);
+    lv_obj_align(radio_meta_, LV_ALIGN_TOP_LEFT, 14, 101);
 
     radio_hint_ = lv_label_create(radio_panel_);
-    lv_label_set_text(radio_hint_, "Vintage console");
+    lv_label_set_text(radio_hint_, "F/X tune  Enter play  Tab menu");
     lv_obj_set_style_text_font(radio_hint_, &lv_font_montserrat_10, 0);
-    lv_obj_align(radio_hint_, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    lv_obj_align(radio_hint_, LV_ALIGN_TOP_LEFT, 14, 121);
 
     screensaver_panel_ = lv_obj_create(root_);
     lv_obj_remove_style_all(screensaver_panel_);
@@ -575,40 +1202,14 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_clear_flag(screensaver_panel_, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(screensaver_panel_, LV_OBJ_FLAG_HIDDEN);
 
-    screensaver_title_ = lv_label_create(screensaver_panel_);
-    lv_label_set_text(screensaver_title_, "OTRZero");
-    lv_obj_set_style_text_font(screensaver_title_, &lv_font_montserrat_16, 0);
-    lv_obj_align(screensaver_title_, LV_ALIGN_TOP_MID, 0, 26);
-
-    screensaver_hint_ = lv_label_create(screensaver_panel_);
-    lv_label_set_text(screensaver_hint_, "screensaver");
-    lv_obj_set_style_text_font(screensaver_hint_, &lv_font_montserrat_10, 0);
-    lv_obj_align(screensaver_hint_, LV_ALIGN_TOP_MID, 0, 46);
-
-    for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
-        screensaver_objects_[i] = lv_obj_create(screensaver_panel_);
-        lv_obj_remove_style_all(screensaver_objects_[i]);
-        lv_obj_set_style_radius(screensaver_objects_[i], 2, 0);
-        lv_obj_set_style_bg_opa(screensaver_objects_[i], LV_OPA_COVER, 0);
-        lv_obj_set_size(screensaver_objects_[i], 8, 14);
-    }
-
-    radio_tuning_bar_ = lv_bar_create(radio_panel_);
-    lv_obj_set_size(radio_tuning_bar_, 172, 10);
-    lv_bar_set_range(radio_tuning_bar_, 0, 100);
-    lv_bar_set_value(radio_tuning_bar_, 0, LV_ANIM_OFF);
-    lv_obj_align(radio_tuning_bar_, LV_ALIGN_BOTTOM_LEFT, 0, -18);
-
-    radio_knob_ = lv_obj_create(radio_panel_);
-    lv_obj_set_size(radio_knob_, 48, 48);
-    lv_obj_set_style_radius(radio_knob_, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(radio_knob_, 2, 0);
-    lv_obj_align(radio_knob_, LV_ALIGN_RIGHT_MID, 0, 0);
-
-    radio_knob_label_ = lv_label_create(radio_knob_);
-    lv_label_set_text(radio_knob_label_, "TUNE");
-    lv_obj_set_style_text_font(radio_knob_label_, &lv_font_montserrat_10, 0);
-    lv_obj_center(radio_knob_label_);
+    screensaver_buffer_.resize(static_cast<std::size_t>(kScreenWidth) * static_cast<std::size_t>(kScreenHeight));
+    screensaver_canvas_ = lv_canvas_create(screensaver_panel_);
+    lv_obj_remove_style_all(screensaver_canvas_);
+    lv_obj_set_size(screensaver_canvas_, kScreenWidth, kScreenHeight);
+    lv_obj_align(screensaver_canvas_, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_clear_flag(screensaver_canvas_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_canvas_set_buffer(screensaver_canvas_, screensaver_buffer_.data(), kScreenWidth, kScreenHeight,
+                         LV_COLOR_FORMAT_RGB565);
 
     message_ = lv_label_create(root_);
     lv_label_set_text(message_, "Ready.");
@@ -708,7 +1309,6 @@ void OtrDeviceScreen::destroy()
     settings_close_ = nullptr;
     settings_button_label_ = nullptr;
     settings_close_label_ = nullptr;
-    radio_knob_label_ = nullptr;
     station_ = nullptr;
     message_ = nullptr;
     footer_ = nullptr;
@@ -716,14 +1316,26 @@ void OtrDeviceScreen::destroy()
     volume_label_ = nullptr;
     volume_bar_ = nullptr;
     radio_panel_ = nullptr;
+    radio_canvas_ = nullptr;
     radio_station_ = nullptr;
     radio_meta_ = nullptr;
-    radio_tuning_bar_ = nullptr;
-    radio_knob_ = nullptr;
+    radio_frequency_ = nullptr;
     radio_hint_ = nullptr;
+    radio_buffer_.clear();
+    radio_buffer_.shrink_to_fit();
+    radio_last_frame_ = {};
+    radio_has_rendered_ = false;
+    radio_last_theme_ = ThemePreset::Console;
+    radio_last_station_index_ = -1;
+    radio_last_station_count_ = -1;
+    radio_last_state_ = PlaybackState::Stopped;
+    radio_last_volume_ = -1;
+    radio_last_muted_ = false;
     screensaver_panel_ = nullptr;
-    screensaver_title_ = nullptr;
-    screensaver_hint_ = nullptr;
+    screensaver_canvas_ = nullptr;
+    screensaver_buffer_.clear();
+    screensaver_buffer_.shrink_to_fit();
+    screensaver_last_frame_ = {};
     search_panel_ = nullptr;
     search_title_ = nullptr;
     search_query_row_ = nullptr;
@@ -741,7 +1353,6 @@ void OtrDeviceScreen::destroy()
     delete_title_ = nullptr;
     delete_station_ = nullptr;
     delete_hint_ = nullptr;
-    screensaver_objects_ = {};
     rows_ = {};
     search_rows_ = {};
     search_client_.cancel();
@@ -758,7 +1369,7 @@ void OtrDeviceScreen::destroy()
     delete_target_name_.clear();
     settings_visible_ = false;
     custom_url_editing_ = false;
-    screensaver_mode_ = ScreensaverMode::Wave;
+    screensaver_mode_ = ScreensaverMode::Scope;
     screensaver_active_ = false;
     custom_url_draft_.clear();
     view_mode_ = ViewMode::List;
@@ -792,7 +1403,7 @@ void OtrDeviceScreen::toggleScreensaver()
 
 void OtrDeviceScreen::setScreensaverEnabled(bool enabled)
 {
-    screensaver_mode_ = enabled ? (screensaver_mode_ == ScreensaverMode::Off ? ScreensaverMode::Wave : screensaver_mode_)
+    screensaver_mode_ = enabled ? (screensaver_mode_ == ScreensaverMode::Off ? ScreensaverMode::Scope : screensaver_mode_)
                                 : ScreensaverMode::Off;
     if (screensaver_mode_ == ScreensaverMode::Off) {
         screensaver_active_ = false;
@@ -857,6 +1468,8 @@ void OtrDeviceScreen::showSettings(bool visible)
 void OtrDeviceScreen::cycleView()
 {
     view_mode_ = (view_mode_ == ViewMode::List) ? ViewMode::Radio : ViewMode::List;
+    radio_last_frame_ = {};
+    radio_has_rendered_ = false;
     syncViewVisibility();
     syncSettingsLabels();
     syncSettingsFocus();
@@ -1011,9 +1624,24 @@ void OtrDeviceScreen::syncViewVisibility()
     if (radio_panel_) {
         if (radio_view) {
             lv_obj_clear_flag(radio_panel_, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_align(radio_panel_, LV_ALIGN_CENTER, 0, 12);
         } else {
             lv_obj_add_flag(radio_panel_, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+
+    if (message_) {
+        if (radio_view) {
+            lv_obj_add_flag(message_, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_clear_flag(message_, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+
+    if (footer_) {
+        if (radio_view) {
+            lv_obj_add_flag(footer_, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_clear_flag(footer_, LV_OBJ_FLAG_HIDDEN);
         }
     }
 
@@ -1033,19 +1661,11 @@ void OtrDeviceScreen::syncViewVisibility()
         }
     }
 
-    if (radio_tuning_bar_) {
+    if (radio_frequency_) {
         if (radio_view) {
-            lv_obj_clear_flag(radio_tuning_bar_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(radio_frequency_, LV_OBJ_FLAG_HIDDEN);
         } else {
-            lv_obj_add_flag(radio_tuning_bar_, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
-
-    if (radio_knob_) {
-        if (radio_view) {
-            lv_obj_clear_flag(radio_knob_, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(radio_knob_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(radio_frequency_, LV_OBJ_FLAG_HIDDEN);
         }
     }
 
@@ -1165,6 +1785,7 @@ void OtrDeviceScreen::syncScreensaverState()
         return;
     }
 
+    screensaver_last_frame_ = {};
     if (screensaver_active_) {
         lv_obj_clear_flag(screensaver_panel_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(screensaver_panel_);
@@ -1177,147 +1798,48 @@ void OtrDeviceScreen::syncScreensaverState()
 
 void OtrDeviceScreen::updateScreensaverEffect()
 {
-    if (!screensaver_active_ || !screensaver_panel_) {
+    if (!screensaver_active_ || !screensaver_panel_ || !screensaver_canvas_ || screensaver_buffer_.empty()) {
         return;
     }
 
-    const auto now = std::chrono::steady_clock::now().time_since_epoch();
-    const float seconds = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count()) / 1000.0f;
-    const ThemeColors theme = themeInfo(theme_).colors;
-
-    if (screensaver_title_) {
-        lv_label_set_text(screensaver_title_, "OTRZero");
-    }
-    if (screensaver_hint_) {
-        lv_label_set_text(screensaver_hint_, screensaverModeName(screensaver_mode_));
-    }
-
-    auto setObject = [](lv_obj_t* obj, int x, int y, int w, int h, std::uint32_t color, bool round = true) {
-        if (!obj) {
+    const auto now = std::chrono::steady_clock::now();
+    if (screensaver_last_frame_.time_since_epoch().count() != 0) {
+        const auto elapsed =
+            std::chrono::duration_cast<std::chrono::milliseconds>(now - screensaver_last_frame_).count();
+        if (elapsed < 33) {
             return;
         }
-        lv_obj_set_pos(obj, x, y);
-        lv_obj_set_size(obj, w, h);
-        lv_obj_set_style_radius(obj, round ? LV_RADIUS_CIRCLE : 2, 0);
-        lv_obj_set_style_bg_color(obj, colorFromHex(color), 0);
-        lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
-    };
+    }
+    screensaver_last_frame_ = now;
+
+    const float seconds =
+        static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count()) /
+        1000.0f;
+    const ThemeColors theme = themeInfo(theme_).colors;
+    std::uint16_t* pixels = screensaver_buffer_.data();
 
     switch (screensaver_mode_) {
         case ScreensaverMode::Off:
+            fillScreen(pixels, 0x0000);
             break;
-        case ScreensaverMode::Wave: {
-            const int mid_y = 88;
-            const int base_x = 46;
-            const int spacing = 25;
-            for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
-                const float wave = std::sin(seconds * 3.2f + static_cast<float>(i) * 0.7f);
-                const int height = 8 + static_cast<int>((wave + 1.0f) * 15.0f);
-                const int x = base_x + static_cast<int>(i) * spacing;
-                const int y = mid_y + (18 - height);
-                setObject(screensaver_objects_[i], x, y, 10, height, i % 2 == 0 ? theme.accent : theme.text, false);
-            }
+        case ScreensaverMode::Scope:
+            drawScreensaverScope(pixels, theme, seconds);
             break;
-        }
-        case ScreensaverMode::Matrix: {
-            const int top = 8;
-            const int area_height = 130;
-            const int base_x = 22;
-            const int spacing = 34;
-            for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
-                const float speed = 0.9f + static_cast<float>(i) * 0.08f;
-                const float phase = seconds * speed + static_cast<float>(i) * 0.22f;
-                const float wrapped = std::fmod(phase, 1.0f);
-                const int trail = 8 + static_cast<int>((1.0f - wrapped) * 18.0f);
-                const int y = top + static_cast<int>(wrapped * static_cast<float>(area_height));
-                const int x = base_x + static_cast<int>(i) * spacing;
-                setObject(screensaver_objects_[i], x, y, 5, trail, i % 3 == 0 ? theme.text : theme.accent, false);
-            }
+        case ScreensaverMode::Rain:
+            drawScreensaverRain(pixels, theme, seconds);
             break;
-        }
-        case ScreensaverMode::Orbit: {
-            const int cx = 160;
-            const int cy = 88;
-            for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
-                const float radius = 18.0f + static_cast<float>(i % 4) * 10.0f;
-                const float angle = seconds * (0.9f + static_cast<float>(i) * 0.06f) + static_cast<float>(i) * 0.9f;
-                const int x = cx + static_cast<int>(std::cos(angle) * radius);
-                const int y = cy + static_cast<int>(std::sin(angle * 1.3f) * (radius * 0.65f));
-                const int size = 5 + static_cast<int>(i % 3) * 2;
-                setObject(screensaver_objects_[i], x, y, size, size, i % 2 == 0 ? theme.accent : theme.text, true);
-            }
+        case ScreensaverMode::Orbit:
+            drawScreensaverOrbit(pixels, theme, seconds);
             break;
-        }
-        case ScreensaverMode::Bounce: {
-            auto triangle = [](float value) {
-                float wrapped = std::fmod(value, 2.0f);
-                if (wrapped < 0.0f) {
-                    wrapped += 2.0f;
-                }
-                return wrapped < 1.0f ? wrapped : 2.0f - wrapped;
-            };
-
-            const int left = 20;
-            const int top = 34;
-            const int width = 280;
-            const int height = 100;
-            for (std::size_t i = 0; i < screensaver_objects_.size(); ++i) {
-                const float sx = triangle(seconds * (0.55f + static_cast<float>(i) * 0.05f) + static_cast<float>(i) * 0.31f);
-                const float sy = triangle(seconds * (0.72f + static_cast<float>(i) * 0.04f) + static_cast<float>(i) * 0.47f);
-                const int size = 6 + static_cast<int>(i % 4) * 2;
-                const int x = left + static_cast<int>(sx * static_cast<float>(width - size));
-                const int y = top + static_cast<int>(sy * static_cast<float>(height - size));
-                setObject(screensaver_objects_[i], x, y, size, size, i % 2 == 0 ? theme.text : theme.accent, true);
-            }
+        case ScreensaverMode::Pulse:
+            drawScreensaverPulse(pixels, theme, seconds);
             break;
-        }
-        case ScreensaverMode::RetroGeometry: {
-            auto triangle = [](float value) {
-                float wrapped = std::fmod(value, 2.0f);
-                if (wrapped < 0.0f) {
-                    wrapped += 2.0f;
-                }
-                return wrapped < 1.0f ? wrapped : 2.0f - wrapped;
-            };
-
-            const int cx = 160;
-            const int cy = 88;
-            const float pulse = 0.5f + 0.5f * std::sin(seconds * 2.4f);
-
-            // Orbiting geometric shapes
-            for (std::size_t i = 0; i < 4 && i < screensaver_objects_.size(); ++i) {
-                const float radius = 20.0f + static_cast<float>(i) * 11.0f;
-                const float angle = seconds * (0.7f + static_cast<float>(i) * 0.12f) + static_cast<float>(i) * 1.4f;
-                const int x = cx + static_cast<int>(std::cos(angle) * radius);
-                const int y = cy + static_cast<int>(std::sin(angle * 1.2f) * radius * 0.7f);
-                const int size = 8 + static_cast<int>(pulse * 8.0f) + static_cast<int>(i % 2) * 3;
-                setObject(screensaver_objects_[i], x, y, size, size, i % 2 == 0 ? theme.accent : theme.text, i % 2 == 0);
-            }
-
-            // Horizontal/vertical scan lines
-            if (screensaver_objects_.size() > 4) {
-                const int y = 24 + static_cast<int>(triangle(seconds * 0.6f + 0.15f) * 112.0f);
-                setObject(screensaver_objects_[4], 22, y, 276, 2, theme.subdued, false);
-            }
-            if (screensaver_objects_.size() > 5) {
-                const int x = 28 + static_cast<int>(triangle(seconds * 0.45f + 0.6f) * 264.0f);
-                setObject(screensaver_objects_[5], x, 36, 2, 94, theme.accent, false);
-            }
-
-            // Pulsing geometry in the corners
-            if (screensaver_objects_.size() > 6) {
-                const int size = 10 + static_cast<int>(pulse * 10.0f);
-                setObject(screensaver_objects_[6], 38, 124 - static_cast<int>(pulse * 16.0f), size, size,
-                          theme.text, false);
-            }
-            if (screensaver_objects_.size() > 7) {
-                const int size = 8 + static_cast<int>((1.0f - pulse) * 12.0f);
-                setObject(screensaver_objects_[7], 272 - size, 44 + static_cast<int>(pulse * 22.0f), size, size,
-                          theme.accent, true);
-            }
+        case ScreensaverMode::Crt:
+            drawScreensaverCrt(pixels, theme, seconds);
             break;
-        }
     }
+
+    lv_obj_invalidate(screensaver_canvas_);
 }
 
 void OtrDeviceScreen::syncBatteryState(const BatterySnapshot& battery)
@@ -1826,12 +2348,6 @@ void OtrDeviceScreen::applyTheme()
         lv_obj_set_style_bg_color(screensaver_panel_, lv_color_hex(0x000000), 0);
         lv_obj_set_style_bg_opa(screensaver_panel_, LV_OPA_COVER, 0);
     }
-    if (screensaver_title_) {
-        lv_obj_set_style_text_color(screensaver_title_, colorFromHex(theme.text), 0);
-    }
-    if (screensaver_hint_) {
-        lv_obj_set_style_text_color(screensaver_hint_, colorFromHex(theme.subdued), 0);
-    }
 
     lv_obj_set_style_bg_color(settings_button_, colorFromHex(theme.panel), 0);
     lv_obj_set_style_border_color(settings_button_, colorFromHex(theme.accent), 0);
@@ -1927,6 +2443,9 @@ void OtrDeviceScreen::applyTheme()
     if (radio_meta_) {
         lv_obj_set_style_text_color(radio_meta_, colorFromHex(theme.subdued), 0);
     }
+    if (radio_frequency_) {
+        lv_obj_set_style_text_color(radio_frequency_, colorFromHex(theme.text), 0);
+    }
     if (radio_hint_) {
         lv_obj_set_style_text_color(radio_hint_, colorFromHex(theme.subdued), 0);
     }
@@ -1939,22 +2458,8 @@ void OtrDeviceScreen::applyTheme()
     lv_obj_set_style_bg_color(volume_bar_, colorFromHex(theme.bar_indicator), LV_PART_INDICATOR);
 
     if (radio_panel_) {
-        lv_obj_set_style_bg_color(radio_panel_, colorFromHex(theme.panel), 0);
+        lv_obj_set_style_bg_color(radio_panel_, colorFromHex(theme.background), 0);
         lv_obj_set_style_bg_opa(radio_panel_, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(radio_panel_, colorFromHex(theme.panel_border), 0);
-    }
-    if (radio_knob_) {
-        lv_obj_set_style_bg_color(radio_knob_, colorFromHex(theme.dial), 0);
-        lv_obj_set_style_bg_opa(radio_knob_, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(radio_knob_, colorFromHex(theme.knob), 0);
-    }
-    if (radio_knob_label_) {
-        lv_obj_set_style_text_color(radio_knob_label_, colorFromHex(theme.text), 0);
-    }
-    if (radio_tuning_bar_) {
-        lv_obj_set_style_bg_color(radio_tuning_bar_, colorFromHex(theme.row), LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(radio_tuning_bar_, LV_OPA_COVER, LV_PART_MAIN);
-        lv_obj_set_style_bg_color(radio_tuning_bar_, colorFromHex(theme.bar_indicator), LV_PART_INDICATOR);
     }
 
     for (const auto& row : rows_) {
@@ -2050,6 +2555,58 @@ void OtrDeviceScreen::settingsCloseEvent(lv_event_t* event)
     }
 }
 
+void OtrDeviceScreen::renderRadioView(const PlaybackModel& playback)
+{
+    if (view_mode_ != ViewMode::Radio || !radio_canvas_ || radio_buffer_.empty()) {
+        return;
+    }
+    if (screensaver_active_ || settings_visible_ || searchVisible() || deleteConfirmVisible()) {
+        return;
+    }
+
+    const PlaybackSnapshot snapshot = playback.snapshot();
+    const std::vector<Station> stations = playback.stations();
+    const std::size_t selected = std::min(snapshot.selected_index, stations.empty() ? 0 : stations.size() - 1);
+    const int station_count = static_cast<int>(stations.size());
+    const int station_index = stations.empty() ? 0 : static_cast<int>(selected);
+
+    const bool changed = !radio_has_rendered_ || radio_last_theme_ != theme_ ||
+                         radio_last_station_index_ != station_index ||
+                         radio_last_station_count_ != station_count ||
+                         radio_last_state_ != snapshot.state || radio_last_volume_ != snapshot.volume ||
+                         radio_last_muted_ != snapshot.muted;
+    const bool animated = snapshot.state == PlaybackState::Playing;
+    if (!changed && !animated) {
+        return;
+    }
+
+    const auto now = std::chrono::steady_clock::now();
+    if (changed) {
+        radio_last_frame_ = {};
+    } else if (radio_last_frame_.time_since_epoch().count() != 0) {
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - radio_last_frame_).count();
+        if (elapsed < 33) {
+            return;
+        }
+    }
+    radio_last_frame_ = now;
+
+    const float seconds =
+        static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count()) /
+        1000.0f;
+    drawRadioCabinet(radio_buffer_.data(), themeInfo(theme_).colors, seconds, station_index, station_count,
+                     snapshot.state, snapshot.volume, snapshot.muted);
+    lv_obj_invalidate(radio_canvas_);
+
+    radio_has_rendered_ = true;
+    radio_last_theme_ = theme_;
+    radio_last_station_index_ = station_index;
+    radio_last_station_count_ = station_count;
+    radio_last_state_ = snapshot.state;
+    radio_last_volume_ = snapshot.volume;
+    radio_last_muted_ = snapshot.muted;
+}
+
 void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapshot& battery)
 {
     if (!root_) {
@@ -2101,9 +2658,14 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
                       stations.empty() ? std::size_t(0) : selected + 1, stations.size());
         lv_label_set_text(radio_meta_, meta);
     }
-    if (radio_tuning_bar_) {
-        const int tuning = stations.size() <= 1 ? 0 : static_cast<int>((selected * 100) / (stations.size() - 1));
-        lv_bar_set_value(radio_tuning_bar_, tuning, LV_ANIM_OFF);
+    if (radio_frequency_) {
+        const float norm = stations.size() <= 1
+                               ? 0.5f
+                               : static_cast<float>(selected) / static_cast<float>(stations.size() - 1);
+        const float frequency_mhz = 5.900f + norm * 9.700f;
+        char frequency_text[24];
+        std::snprintf(frequency_text, sizeof(frequency_text), "SW %.3f MHz", static_cast<double>(frequency_mhz));
+        lv_label_set_text(radio_frequency_, frequency_text);
     }
 
     if (volume_overlay_) {
@@ -2118,10 +2680,6 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
         } else {
             lv_obj_add_flag(volume_overlay_, LV_OBJ_FLAG_HIDDEN);
         }
-    }
-
-    if (radio_view) {
-        lv_obj_align(radio_panel_, LV_ALIGN_CENTER, 0, 12);
     }
 
     for (std::size_t row = 0; row < rows_.size(); ++row) {
@@ -2164,6 +2722,7 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     syncDeleteConfirmVisibility();
     syncDeleteConfirmLabels();
     renderSearch();
+    renderRadioView(playback);
     syncBatteryState(battery);
 }
 

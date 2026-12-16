@@ -7,12 +7,13 @@ Current status: V1 is ready for the CardputerZero developer portal and AppLaunch
 It is now a working AppLaunch foreground app with:
 
 - on-device station list
-- a vintage-style secondary radio view
+- a shortwave-cabinet Radio view with dial, needle, speaker grille, tuning knob, signal meter, and indicator lamp
+- Radio Browser station search with OTR tag and general search modes
+- persistent favorites, custom URLs, and user station deletion
 - play / stop / next / previous controls
 - volume up / down with visible feedback
-- custom stream URL entry
-- screensaver timeout settings
-- a manual screen-blank hotkey
+- full-screen text-free screensavers: Scope, Rain, Orbit, Pulse, CRT
+- screensaver timeout settings and a manual screen-blank hotkey
 - AppLaunch packaging for normal launcher use alongside other apps
 
 The app uses `ffplay` as the current stream backend, so the device must have `ffmpeg`/`ffplay` and working audio output available. The audio follows the device’s normal Linux/PulseAudio/PipeWire routing, so if you plug in the 3.5 mm jack it should play through whatever sink the system selects.
@@ -21,13 +22,13 @@ The app uses `ffplay` as the current stream backend, so the device must have `ff
 
 V1 is in a good finished state for the app store submission:
 
-- station browsing and playback are working on-device
-- the custom URL box works and adds stations to the built-in list session
-- a simple settings menu is in place
+- station browsing, search, favorites, deletion, and playback are working on-device
+- custom URL entry, search results, and favorites persist through the local playlist repository
+- a settings menu provides view, theme, screensaver, timeout, URL, and search controls
 - 6 theme presets are available, with a vintage radio console default
-- the vintage radio view is present as the alternate skin/layout
+- the Radio view uses a shortwave cabinet layout driven by the active theme colors
 - battery level is shown in the top bar when available
-- screensaver mode and timeout options are available
+- full-screen screensaver modes and timeout options are available
 - the app is packaged as a normal foreground launcher app
 
 ## Device photos
@@ -47,6 +48,14 @@ These images were taken from the current device build.
 - `8` — toggle screensaver
 - `Enter` — play / stop current station depending on state
 - `Esc` — stop playback, or quit when already stopped
+- `Backspace` — delete selected station when stopped; confirm with `Y` or cancel with `N` / `Esc`
+
+### Search results
+
+- `Enter` — add station to the playlist, select it, and play
+- `A` or `5` — toggle favorite on the selected station
+- `Esc` — return to the search input
+- Typing a name searches Radio Browser; leaving the query blank with the OTR filter finds OTR stations
 
 ### Settings menu
 
@@ -57,11 +66,12 @@ These images were taken from the current device build.
 
 Settings currently include:
 
-- View: list or radio view
-- Theme: color palettes, including the vintage radio console skin
-- Screensaver: Off, Wave, Matrix, Orbit, Bounce, Retro
+- View: List or Radio
+- Theme: Console, Classic, Amber, Forest, Indigo, or Rose
+- Screensaver: Off, Scope, Rain, Orbit, Pulse, CRT
 - Timeout: 15s, 30s, 1m, 5m, off
-- URL: enter a custom direct stream URL
+- URL: enter and persist a custom direct stream URL
+- Search: search Radio Browser with optional OTR tag preset
 
 ### URL entry
 
@@ -96,7 +106,7 @@ The default station library currently includes a larger OTR-focused set, includi
 - Cops & Robbers - police procedurals
 - Old Time Radio KOTR
 
-More stations can be added later, and the custom URL entry lets you test new streams immediately in the current session.
+Built-in and user-added stations can be deleted from the main screen while stopped; deletions and favorites persist across restarts. Search and custom URL entry can add new stations to the playlist.
 
 ## Build and run
 
@@ -152,28 +162,27 @@ The portal/AppStore metadata lives in `app-builder.json`. For submission, the im
 To install on the device:
 
 ```bash
-scp dist/otrzero_1.0.0-m5stack1_arm64.deb pi@<device-ip>:/tmp/
-ssh pi@<device-ip> "sudo dpkg -i /tmp/otrzero_1.0.0-m5stack1_arm64.deb && sudo systemctl restart APPLaunch.service"
+scp dist/otrzero_1.1.0-m5stack1_arm64.deb pi@<device-ip>:/tmp/
+ssh pi@<device-ip> "sudo dpkg -i /tmp/otrzero_1.1.0-m5stack1_arm64.deb && sudo systemctl restart APPLaunch.service"
 ```
 
 ## Design notes
 
 - The current audio path is intentionally simple and reliable: `ffplay` + stream URL
 - The LVGL device path is kept separate from the lightweight host preview path
-- The screensaver now has several selectable animations inspired by the older Waveshare examples, including a retro geometry style
+- Screensavers render full-screen canvas animations with no on-screen text, using the active theme's colors
+- The Radio view is a full shortwave-cabinet layout rendered on canvas with theme-driven styling and playback-aware animation
 - Custom URLs are powerful, but they can be messy if entered incorrectly
 
 ## Future ideas
 
 Nothing here is promised, but the next ideas we may explore are:
 
-- station delete/remove from the main screen
 - duplicate URL detection or replace/merge behavior
-- better screensaver animations, such as sine wave, VU meter, or matrix-style visuals
-- more polished radio skins
+- a dedicated favorites view/filter
 - Bluetooth audio features
 - additional station categories beyond old-time radio
-- better persistence for user-added stations and settings
+- persistence for theme/screensaver settings
 - a WebUI for easier editing and management
 
 ## Reference projects
