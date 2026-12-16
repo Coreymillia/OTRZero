@@ -9,7 +9,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace otr {
 namespace {
@@ -26,9 +28,16 @@ constexpr int kVolumeOverlayWidth = 150;
 constexpr int kVolumeOverlayHeight = 28;
 constexpr int kVolumeMax = 100;
 constexpr int kSettingsPanelWidth = 214;
-constexpr int kSettingsPanelHeight = 146;
+constexpr int kSettingsPanelHeight = 160;
 constexpr int kRadioPanelWidth = 290;
 constexpr int kRadioPanelHeight = 96;
+constexpr int kSearchPanelWidth = 288;
+constexpr int kSearchPanelHeight = 116;
+constexpr int kSearchResultsPanelWidth = 304;
+constexpr int kSearchResultsPanelHeight = 140;
+constexpr int kSearchRowHeight = 15;
+constexpr int kSearchRowGap = 2;
+constexpr int kSearchMaxQueryLength = 80;
 
 struct ThemeColors {
     std::uint32_t background;
@@ -231,8 +240,8 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
 
     settings_view_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_view_row_);
-    lv_obj_set_size(settings_view_row_, 190, 16);
-    lv_obj_align(settings_view_row_, LV_ALIGN_TOP_LEFT, 0, 18);
+    lv_obj_set_size(settings_view_row_, 190, 14);
+    lv_obj_align(settings_view_row_, LV_ALIGN_TOP_LEFT, 0, 16);
     lv_obj_set_style_radius(settings_view_row_, 4, 0);
     lv_obj_set_style_border_width(settings_view_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_view_row_, 4, 0);
@@ -253,8 +262,8 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
 
     settings_theme_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_theme_row_);
-    lv_obj_set_size(settings_theme_row_, 198, 16);
-    lv_obj_align(settings_theme_row_, LV_ALIGN_TOP_LEFT, 0, 36);
+    lv_obj_set_size(settings_theme_row_, 198, 14);
+    lv_obj_align(settings_theme_row_, LV_ALIGN_TOP_LEFT, 0, 32);
     lv_obj_set_style_radius(settings_theme_row_, 4, 0);
     lv_obj_set_style_border_width(settings_theme_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_theme_row_, 4, 0);
@@ -275,8 +284,8 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
 
     settings_screensaver_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_screensaver_row_);
-    lv_obj_set_size(settings_screensaver_row_, 198, 16);
-    lv_obj_align(settings_screensaver_row_, LV_ALIGN_TOP_LEFT, 0, 54);
+    lv_obj_set_size(settings_screensaver_row_, 198, 14);
+    lv_obj_align(settings_screensaver_row_, LV_ALIGN_TOP_LEFT, 0, 48);
     lv_obj_set_style_radius(settings_screensaver_row_, 4, 0);
     lv_obj_set_style_border_width(settings_screensaver_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_screensaver_row_, 4, 0);
@@ -297,8 +306,8 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
 
     settings_timeout_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_timeout_row_);
-    lv_obj_set_size(settings_timeout_row_, 198, 16);
-    lv_obj_align(settings_timeout_row_, LV_ALIGN_TOP_LEFT, 0, 72);
+    lv_obj_set_size(settings_timeout_row_, 198, 14);
+    lv_obj_align(settings_timeout_row_, LV_ALIGN_TOP_LEFT, 0, 64);
     lv_obj_set_style_radius(settings_timeout_row_, 4, 0);
     lv_obj_set_style_border_width(settings_timeout_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_timeout_row_, 4, 0);
@@ -319,8 +328,8 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
 
     settings_url_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_url_row_);
-    lv_obj_set_size(settings_url_row_, 198, 20);
-    lv_obj_align(settings_url_row_, LV_ALIGN_TOP_LEFT, 0, 90);
+    lv_obj_set_size(settings_url_row_, 198, 18);
+    lv_obj_align(settings_url_row_, LV_ALIGN_TOP_LEFT, 0, 80);
     lv_obj_set_style_radius(settings_url_row_, 4, 0);
     lv_obj_set_style_border_width(settings_url_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_url_row_, 4, 0);
@@ -352,12 +361,34 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_pad_top(settings_url_editor_, 1, 0);
     lv_obj_set_style_pad_bottom(settings_url_editor_, 1, 0);
 
+    settings_search_row_ = lv_obj_create(settings_panel_);
+    lv_obj_remove_style_all(settings_search_row_);
+    lv_obj_set_size(settings_search_row_, 198, 16);
+    lv_obj_align(settings_search_row_, LV_ALIGN_TOP_LEFT, 0, 100);
+    lv_obj_set_style_radius(settings_search_row_, 4, 0);
+    lv_obj_set_style_border_width(settings_search_row_, 1, 0);
+    lv_obj_set_style_pad_left(settings_search_row_, 4, 0);
+    lv_obj_set_style_pad_right(settings_search_row_, 4, 0);
+    lv_obj_set_style_pad_top(settings_search_row_, 1, 0);
+    lv_obj_set_style_pad_bottom(settings_search_row_, 1, 0);
+    lv_obj_clear_flag(settings_search_row_, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t* search_label = lv_label_create(settings_search_row_);
+    lv_label_set_text(search_label, "Search");
+    lv_obj_set_style_text_font(search_label, &lv_font_montserrat_10, 0);
+    lv_obj_align(search_label, LV_ALIGN_LEFT_MID, 0, 0);
+
+    settings_search_value_ = lv_label_create(settings_search_row_);
+    lv_label_set_text(settings_search_value_, "Radio Browser");
+    lv_obj_set_style_text_font(settings_search_value_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_search_value_, LV_ALIGN_RIGHT_MID, 0, 0);
+
     settings_status_ = lv_label_create(settings_panel_);
     lv_label_set_text(settings_status_, "Up/Down choose a row.");
     lv_label_set_long_mode(settings_status_, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(settings_status_, 198);
+    lv_obj_set_width(settings_status_, 132);
     lv_obj_set_style_text_font(settings_status_, &lv_font_montserrat_10, 0);
-    lv_obj_align(settings_status_, LV_ALIGN_TOP_LEFT, 0, 112);
+    lv_obj_align(settings_status_, LV_ALIGN_TOP_LEFT, 0, 118);
 
     settings_close_ = lv_button_create(settings_panel_);
     lv_obj_set_size(settings_close_, 56, 18);
@@ -369,6 +400,119 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_label_set_text(settings_close_label_, "Back");
     lv_obj_set_style_text_font(settings_close_label_, &lv_font_montserrat_10, 0);
     lv_obj_center(settings_close_label_);
+
+    search_panel_ = lv_obj_create(root_);
+    lv_obj_remove_style_all(search_panel_);
+    lv_obj_set_size(search_panel_, kSearchPanelWidth, kSearchPanelHeight);
+    lv_obj_set_style_radius(search_panel_, 8, 0);
+    lv_obj_set_style_border_width(search_panel_, 1, 0);
+    lv_obj_set_style_pad_all(search_panel_, 6, 0);
+    lv_obj_clear_flag(search_panel_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(search_panel_, LV_OBJ_FLAG_HIDDEN);
+
+    search_title_ = lv_label_create(search_panel_);
+    lv_label_set_text(search_title_, "Find Stations");
+    lv_obj_set_style_text_font(search_title_, &lv_font_montserrat_12, 0);
+    lv_obj_align(search_title_, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    search_query_row_ = lv_obj_create(search_panel_);
+    lv_obj_remove_style_all(search_query_row_);
+    lv_obj_set_size(search_query_row_, 264, 20);
+    lv_obj_align(search_query_row_, LV_ALIGN_TOP_LEFT, 0, 16);
+    lv_obj_set_style_radius(search_query_row_, 4, 0);
+    lv_obj_set_style_border_width(search_query_row_, 1, 0);
+    lv_obj_set_style_pad_left(search_query_row_, 4, 0);
+    lv_obj_set_style_pad_right(search_query_row_, 4, 0);
+    lv_obj_set_style_pad_top(search_query_row_, 2, 0);
+    lv_obj_set_style_pad_bottom(search_query_row_, 2, 0);
+    lv_obj_clear_flag(search_query_row_, LV_OBJ_FLAG_SCROLLABLE);
+
+    search_query_label_ = lv_label_create(search_query_row_);
+    lv_label_set_text(search_query_label_, "Query");
+    lv_obj_set_style_text_font(search_query_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(search_query_label_, LV_ALIGN_LEFT_MID, 0, 0);
+
+    search_query_value_ = lv_label_create(search_query_row_);
+    lv_label_set_text(search_query_value_, "Type a station name");
+    lv_label_set_long_mode(search_query_value_, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(search_query_value_, 216);
+    lv_obj_set_style_text_font(search_query_value_, &lv_font_montserrat_10, 0);
+    lv_obj_align(search_query_value_, LV_ALIGN_LEFT_MID, 42, 0);
+
+    search_filter_row_ = lv_obj_create(search_panel_);
+    lv_obj_remove_style_all(search_filter_row_);
+    lv_obj_set_size(search_filter_row_, 264, 18);
+    lv_obj_align(search_filter_row_, LV_ALIGN_TOP_LEFT, 0, 40);
+    lv_obj_set_style_radius(search_filter_row_, 4, 0);
+    lv_obj_set_style_border_width(search_filter_row_, 1, 0);
+    lv_obj_set_style_pad_left(search_filter_row_, 4, 0);
+    lv_obj_set_style_pad_right(search_filter_row_, 4, 0);
+    lv_obj_set_style_pad_top(search_filter_row_, 2, 0);
+    lv_obj_set_style_pad_bottom(search_filter_row_, 2, 0);
+    lv_obj_clear_flag(search_filter_row_, LV_OBJ_FLAG_SCROLLABLE);
+
+    search_filter_label_ = lv_label_create(search_filter_row_);
+    lv_label_set_text(search_filter_label_, "Filter");
+    lv_obj_set_style_text_font(search_filter_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(search_filter_label_, LV_ALIGN_LEFT_MID, 0, 0);
+
+    search_filter_value_ = lv_label_create(search_filter_row_);
+    lv_label_set_text(search_filter_value_, "OTR tag");
+    lv_obj_set_style_text_font(search_filter_value_, &lv_font_montserrat_10, 0);
+    lv_obj_align(search_filter_value_, LV_ALIGN_RIGHT_MID, 0, 0);
+
+    search_hint_ = lv_label_create(search_panel_);
+    lv_label_set_text(search_hint_, "Up/Down row   Enter search   Esc back");
+    lv_obj_set_style_text_font(search_hint_, &lv_font_montserrat_10, 0);
+    lv_obj_align(search_hint_, LV_ALIGN_TOP_LEFT, 0, 62);
+
+    search_status_ = lv_label_create(search_panel_);
+    lv_label_set_text(search_status_, "Ready.");
+    lv_label_set_long_mode(search_status_, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(search_status_, 264);
+    lv_obj_set_style_text_font(search_status_, &lv_font_montserrat_10, 0);
+    lv_obj_align(search_status_, LV_ALIGN_TOP_LEFT, 0, 78);
+
+    search_results_panel_ = lv_obj_create(root_);
+    lv_obj_remove_style_all(search_results_panel_);
+    lv_obj_set_size(search_results_panel_, kSearchResultsPanelWidth, kSearchResultsPanelHeight);
+    lv_obj_set_style_radius(search_results_panel_, 8, 0);
+    lv_obj_set_style_border_width(search_results_panel_, 1, 0);
+    lv_obj_set_style_pad_all(search_results_panel_, 4, 0);
+    lv_obj_clear_flag(search_results_panel_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(search_results_panel_, LV_OBJ_FLAG_HIDDEN);
+
+    search_results_title_ = lv_label_create(search_results_panel_);
+    lv_label_set_text(search_results_title_, "Search Results");
+    lv_obj_set_style_text_font(search_results_title_, &lv_font_montserrat_12, 0);
+    lv_obj_align(search_results_title_, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    for (std::size_t i = 0; i < search_rows_.size(); ++i) {
+        search_rows_[i].container = lv_obj_create(search_results_panel_);
+        lv_obj_remove_style_all(search_rows_[i].container);
+        lv_obj_set_width(search_rows_[i].container, 288);
+        lv_obj_set_height(search_rows_[i].container, kSearchRowHeight);
+        lv_obj_set_style_radius(search_rows_[i].container, 4, 0);
+        lv_obj_set_style_border_width(search_rows_[i].container, 0, 0);
+        lv_obj_clear_flag(search_rows_[i].container, LV_OBJ_FLAG_SCROLLABLE);
+
+        search_rows_[i].index = lv_label_create(search_rows_[i].container);
+        lv_obj_set_style_text_font(search_rows_[i].index, &lv_font_montserrat_10, 0);
+        lv_obj_align(search_rows_[i].index, LV_ALIGN_LEFT_MID, 4, 0);
+
+        search_rows_[i].name = lv_label_create(search_rows_[i].container);
+        lv_label_set_long_mode(search_rows_[i].name, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_font(search_rows_[i].name, &lv_font_montserrat_10, 0);
+        lv_obj_align(search_rows_[i].name, LV_ALIGN_LEFT_MID, 26, 0);
+        lv_obj_set_width(search_rows_[i].name, 258);
+    }
+
+    search_results_status_ = lv_label_create(search_results_panel_);
+    lv_label_set_text(search_results_status_, "Enter: play   A: favorite   Esc: back");
+    lv_label_set_long_mode(search_results_status_, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(search_results_status_, 288);
+    lv_obj_set_style_text_font(search_results_status_, &lv_font_montserrat_10, 0);
+    lv_obj_align(search_results_status_, LV_ALIGN_TOP_LEFT, 0, 118);
 
     station_ = lv_label_create(root_);
     lv_label_set_text(station_, "1940s Radio");
@@ -492,8 +636,10 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     }
 
     syncSettingsVisibility();
+    syncSearchVisibility();
     syncViewVisibility();
     syncSettingsLabels();
+    syncSearchLabels();
     syncScreensaverState();
     applyTheme();
     return true;
@@ -521,6 +667,7 @@ void OtrDeviceScreen::destroy()
     settings_screensaver_row_ = nullptr;
     settings_timeout_row_ = nullptr;
     settings_url_row_ = nullptr;
+    settings_search_row_ = nullptr;
     settings_view_value_ = nullptr;
     settings_theme_value_ = nullptr;
     settings_screensaver_value_ = nullptr;
@@ -528,6 +675,7 @@ void OtrDeviceScreen::destroy()
     settings_url_label_ = nullptr;
     settings_url_value_ = nullptr;
     settings_url_editor_ = nullptr;
+    settings_search_value_ = nullptr;
     settings_status_ = nullptr;
     settings_close_ = nullptr;
     settings_button_label_ = nullptr;
@@ -548,8 +696,31 @@ void OtrDeviceScreen::destroy()
     screensaver_panel_ = nullptr;
     screensaver_title_ = nullptr;
     screensaver_hint_ = nullptr;
+    search_panel_ = nullptr;
+    search_title_ = nullptr;
+    search_query_row_ = nullptr;
+    search_query_label_ = nullptr;
+    search_query_value_ = nullptr;
+    search_filter_row_ = nullptr;
+    search_filter_label_ = nullptr;
+    search_filter_value_ = nullptr;
+    search_hint_ = nullptr;
+    search_status_ = nullptr;
+    search_results_panel_ = nullptr;
+    search_results_title_ = nullptr;
+    search_results_status_ = nullptr;
     screensaver_objects_ = {};
     rows_ = {};
+    search_rows_ = {};
+    search_client_.cancel();
+    search_mode_ = SearchMode::Closed;
+    search_focus_ = SearchFocus::Query;
+    search_use_otr_preset_ = true;
+    search_loading_ = false;
+    search_query_.clear();
+    search_status_text_.clear();
+    search_results_.clear();
+    search_selected_ = 0;
     settings_visible_ = false;
     custom_url_editing_ = false;
     screensaver_mode_ = ScreensaverMode::Wave;
@@ -717,7 +888,7 @@ bool OtrDeviceScreen::handleSettingsKey(std::uint32_t key, PlaybackModel& playba
 
     auto moveFocus = [this](int delta) {
         int index = static_cast<int>(settings_focus_);
-        const int count = 6;
+        const int count = 7;
         index = (index + delta + count) % count;
         settings_focus_ = static_cast<SettingsItem>(index);
     };
@@ -761,6 +932,11 @@ bool OtrDeviceScreen::handleSettingsKey(std::uint32_t key, PlaybackModel& playba
                     syncSettingsFocus();
                 }
                 return true;
+            case SettingsItem::Search:
+                if (key == device_key::Enter) {
+                    openSearch();
+                }
+                return true;
             case SettingsItem::Back:
                 showSettings(false);
                 return true;
@@ -775,7 +951,7 @@ void OtrDeviceScreen::syncSettingsVisibility()
     if (!settings_panel_) {
         return;
     }
-    if (settings_visible_) {
+    if (settings_visible_ && !searchVisible()) {
         lv_obj_clear_flag(settings_panel_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(settings_panel_);
         lv_obj_align(settings_panel_, LV_ALIGN_CENTER, 0, 0);
@@ -898,6 +1074,9 @@ void OtrDeviceScreen::syncSettingsLabels()
                 case SettingsItem::Url:
                     status = "URL selected. Enter opens the editor.";
                     break;
+                case SettingsItem::Search:
+                    status = "Search selected. Enter opens station search.";
+                    break;
                 case SettingsItem::Back:
                     status = "Back selected. Enter closes settings.";
                     break;
@@ -930,6 +1109,7 @@ void OtrDeviceScreen::syncSettingsFocus()
     styleRow(settings_screensaver_row_, settings_focus_ == SettingsItem::Screensaver);
     styleRow(settings_timeout_row_, settings_focus_ == SettingsItem::Timeout);
     styleRow(settings_url_row_, settings_focus_ == SettingsItem::Url || custom_url_editing_);
+    styleRow(settings_search_row_, settings_focus_ == SettingsItem::Search);
 
     if (settings_close_) {
         const bool selected = settings_focus_ == SettingsItem::Back;
@@ -1190,6 +1370,336 @@ void OtrDeviceScreen::syncCustomUrlEditor()
     }
 }
 
+void OtrDeviceScreen::openSearch()
+{
+    search_client_.cancel();
+    search_mode_ = SearchMode::Input;
+    search_focus_ = SearchFocus::Query;
+    search_use_otr_preset_ = true;
+    search_loading_ = false;
+    search_query_.clear();
+    search_status_text_.clear();
+    search_results_.clear();
+    search_selected_ = 0;
+    syncSearchVisibility();
+    syncSearchLabels();
+    syncSearchFocus();
+    applyTheme();
+}
+
+void OtrDeviceScreen::closeSearch(bool return_to_settings)
+{
+    search_client_.cancel();
+    search_loading_ = false;
+    search_mode_ = SearchMode::Closed;
+    search_focus_ = SearchFocus::Query;
+    settings_visible_ = return_to_settings;
+    syncSearchVisibility();
+    syncSettingsVisibility();
+    syncSearchLabels();
+    syncSettingsLabels();
+}
+
+void OtrDeviceScreen::submitSearch()
+{
+    StationSearchQuery query = search_use_otr_preset_
+                                   ? otrPresetSearchQuery(search_query_)
+                                   : StationSearchQuery{};
+    if (!search_use_otr_preset_) {
+        query.name = search_query_;
+    }
+    query.limit = 30;
+
+    search_client_.startSearch(std::move(query));
+    search_mode_ = SearchMode::Results;
+    search_loading_ = true;
+    search_status_text_.clear();
+    search_results_.clear();
+    search_selected_ = 0;
+    syncSearchVisibility();
+    syncSearchLabels();
+    syncSearchFocus();
+}
+
+void OtrDeviceScreen::pollSearch(const PlaybackModel& playback)
+{
+    if (search_mode_ != SearchMode::Results || !search_loading_) {
+        return;
+    }
+
+    std::optional<StationSearchResult> result = search_client_.takeResult();
+    if (!result) {
+        return;
+    }
+
+    search_loading_ = false;
+    if (result->cancelled) {
+        search_status_text_ = "Search cancelled.";
+        return;
+    }
+    if (!result->success) {
+        search_status_text_ = result->error.empty() ? "Search failed." : result->error;
+        return;
+    }
+
+    search_results_ = std::move(result->stations);
+    for (Station& station : search_results_) {
+        station.is_favorite = playback.isFavorite(station);
+    }
+    search_selected_ = 0;
+    search_status_text_.clear();
+}
+
+void OtrDeviceScreen::syncSearchVisibility()
+{
+    if (search_panel_) {
+        if (search_mode_ == SearchMode::Input) {
+            lv_obj_clear_flag(search_panel_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(search_panel_);
+            lv_obj_align(search_panel_, LV_ALIGN_CENTER, 0, 0);
+        } else {
+            lv_obj_add_flag(search_panel_, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    if (search_results_panel_) {
+        if (search_mode_ == SearchMode::Results) {
+            lv_obj_clear_flag(search_results_panel_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(search_results_panel_);
+            lv_obj_align(search_results_panel_, LV_ALIGN_CENTER, 0, 0);
+        } else {
+            lv_obj_add_flag(search_results_panel_, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    syncSettingsVisibility();
+}
+
+void OtrDeviceScreen::syncSearchLabels()
+{
+    if (search_query_value_) {
+        const std::string text = search_query_.empty() ? std::string("Type a station name") : search_query_;
+        lv_label_set_text(search_query_value_, text.c_str());
+    }
+    if (search_filter_value_) {
+        lv_label_set_text(search_filter_value_, search_use_otr_preset_ ? "OTR tag" : "All stations");
+    }
+    if (search_status_) {
+        const char* status = search_status_text_.empty()
+                                 ? "Enter: search   Left/Right: filter"
+                                 : search_status_text_.c_str();
+        lv_label_set_text(search_status_, status);
+    }
+    if (search_results_title_) {
+        if (search_loading_) {
+            lv_label_set_text(search_results_title_, "Searching...");
+        } else {
+            const std::string title = "Search Results (" + std::to_string(search_results_.size()) + ")";
+            lv_label_set_text(search_results_title_, title.c_str());
+        }
+    }
+    if (search_results_status_) {
+        if (search_loading_) {
+            lv_label_set_text(search_results_status_, "Searching...   Esc: cancel");
+        } else if (!search_status_text_.empty()) {
+            lv_label_set_text(search_results_status_, search_status_text_.c_str());
+        } else if (search_results_.empty()) {
+            lv_label_set_text(search_results_status_, "No stations found. Esc: back");
+        } else {
+            lv_label_set_text(search_results_status_, "Enter: play   A: favorite   Esc: back");
+        }
+    }
+}
+
+void OtrDeviceScreen::syncSearchFocus()
+{
+    if (!search_panel_) {
+        return;
+    }
+
+    const ThemeColors theme = themeInfo(theme_).colors;
+    auto styleRow = [&](lv_obj_t* row, bool selected) {
+        if (!row) {
+            return;
+        }
+        lv_obj_set_style_bg_color(row, colorFromHex(selected ? theme.row_active : theme.row), 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(row, colorFromHex(selected ? theme.accent : theme.panel_border), 0);
+        lv_obj_set_style_border_width(row, selected ? 1 : 0, 0);
+    };
+
+    styleRow(search_query_row_, search_mode_ == SearchMode::Input && search_focus_ == SearchFocus::Query);
+    styleRow(search_filter_row_, search_mode_ == SearchMode::Input && search_focus_ == SearchFocus::Filter);
+}
+
+bool OtrDeviceScreen::handleSearchKey(std::uint32_t key, PlaybackModel& playback)
+{
+    if (search_mode_ == SearchMode::Closed) {
+        return false;
+    }
+
+    if (search_mode_ == SearchMode::Input) {
+        if (key == device_key::Escape || key == device_key::Menu) {
+            closeSearch(true);
+            return true;
+        }
+        if (key == device_key::Up || key == device_key::Down) {
+            search_focus_ = search_focus_ == SearchFocus::Query ? SearchFocus::Filter : SearchFocus::Query;
+            syncSearchLabels();
+            syncSearchFocus();
+            return true;
+        }
+        if (search_focus_ == SearchFocus::Filter) {
+            if (key == device_key::Left || key == device_key::Right || key == device_key::Enter) {
+                search_use_otr_preset_ = !search_use_otr_preset_;
+                search_status_text_.clear();
+                syncSearchLabels();
+                syncSearchFocus();
+            }
+            return true;
+        }
+
+        if (key == device_key::Enter) {
+            submitSearch();
+            return true;
+        }
+        if (key == device_key::Backspace) {
+            if (!search_query_.empty()) {
+                search_query_.pop_back();
+                search_status_text_.clear();
+                syncSearchLabels();
+            }
+            return true;
+        }
+        if (key >= 32 && key <= 126) {
+            if (search_query_.size() < kSearchMaxQueryLength) {
+                search_query_.push_back(static_cast<char>(key));
+                search_status_text_.clear();
+                syncSearchLabels();
+            }
+            return true;
+        }
+        return true;
+    }
+
+    if (search_loading_) {
+        if (key == device_key::Escape || key == device_key::Menu) {
+            search_client_.cancel();
+            search_loading_ = false;
+            search_mode_ = SearchMode::Input;
+            search_focus_ = SearchFocus::Query;
+            search_status_text_ = "Search cancelled.";
+            syncSearchVisibility();
+            syncSearchLabels();
+            syncSearchFocus();
+        }
+        return true;
+    }
+
+    if (key == device_key::Escape || key == device_key::Menu) {
+        search_mode_ = SearchMode::Input;
+        search_focus_ = SearchFocus::Query;
+        search_status_text_.clear();
+        syncSearchVisibility();
+        syncSearchLabels();
+        syncSearchFocus();
+        return true;
+    }
+
+    if (search_results_.empty()) {
+        return true;
+    }
+
+    if (key == device_key::Up || key == device_key::Left) {
+        const std::size_t count = search_results_.size();
+        search_selected_ = (search_selected_ + count - 1) % count;
+        syncSearchLabels();
+        return true;
+    }
+    if (key == device_key::Down || key == device_key::Right) {
+        search_selected_ = (search_selected_ + 1) % search_results_.size();
+        syncSearchLabels();
+        return true;
+    }
+    if (key == device_key::Enter) {
+        Station station = search_results_[search_selected_];
+        station.is_favorite = playback.isFavorite(station);
+        playback.addStation(station);
+        if (!playback.snapshot().playing) {
+            playback.togglePlayback();
+        }
+        closeSearch(false);
+        return true;
+    }
+    if (key == 'a' || key == 'A' || key == '5' || key == device_key::Key5) {
+        Station& station = search_results_[search_selected_];
+        playback.toggleFavorite(station);
+        station.is_favorite = playback.isFavorite(station);
+        search_status_text_ = station.is_favorite ? "Added to Favorites" : "Removed from Favorites";
+        syncSearchLabels();
+        syncSearchFocus();
+        return true;
+    }
+    return true;
+}
+
+void OtrDeviceScreen::renderSearch()
+{
+    if (!search_panel_ || !search_results_panel_) {
+        return;
+    }
+
+    syncSearchVisibility();
+    syncSearchLabels();
+    syncSearchFocus();
+
+    if (search_mode_ != SearchMode::Results) {
+        return;
+    }
+
+    const ThemeColors theme = themeInfo(theme_).colors;
+    const std::size_t count = search_results_.size();
+    const std::size_t window_size = std::min(kSearchVisibleRows, count);
+    std::size_t start = 0;
+    if (count > window_size && search_selected_ >= window_size / 2) {
+        start = search_selected_ - window_size / 2;
+        if (start + window_size > count) {
+            start = count - window_size;
+        }
+    }
+
+    for (std::size_t row = 0; row < search_rows_.size(); ++row) {
+        Row& row_widgets = search_rows_[row];
+        if (!row_widgets.container) {
+            continue;
+        }
+        const std::size_t index = start + row;
+        const bool visible = row < window_size && index < count;
+        if (!visible) {
+            lv_obj_add_flag(row_widgets.container, LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+
+        lv_obj_clear_flag(row_widgets.container, LV_OBJ_FLAG_HIDDEN);
+        const Station& station = search_results_[index];
+        std::string index_text = std::to_string(index + 1);
+        if (index_text.size() < 2) {
+            index_text.insert(index_text.begin(), '0');
+        }
+        const std::string name_text = (station.is_favorite ? "* " : "") + station.name;
+        lv_label_set_text(row_widgets.index, index_text.c_str());
+        lv_label_set_text(row_widgets.name, name_text.c_str());
+        lv_obj_align(row_widgets.container, LV_ALIGN_TOP_LEFT, 0,
+                     16 + static_cast<int>(row) * (kSearchRowHeight + kSearchRowGap));
+        lv_obj_set_style_bg_color(row_widgets.container,
+                                  colorFromHex(index == search_selected_ ? theme.row_active : theme.row), 0);
+        lv_obj_set_style_bg_opa(row_widgets.container, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(row_widgets.container, index == search_selected_ ? 1 : 0, 0);
+        lv_obj_set_style_border_color(row_widgets.container, colorFromHex(theme.accent), 0);
+        lv_obj_set_style_text_color(row_widgets.index, colorFromHex(theme.subdued), 0);
+        lv_obj_set_style_text_color(row_widgets.name,
+                                    colorFromHex(index == search_selected_ ? theme.text : theme.subdued), 0);
+    }
+}
+
 void OtrDeviceScreen::applyTheme()
 {
     if (!root_) {
@@ -1244,6 +1754,12 @@ void OtrDeviceScreen::applyTheme()
     }
     if (settings_url_row_) {
         lv_obj_set_style_border_color(settings_url_row_, colorFromHex(theme.panel_border), 0);
+    }
+    if (settings_search_row_) {
+        lv_obj_set_style_border_color(settings_search_row_, colorFromHex(theme.panel_border), 0);
+    }
+    if (settings_search_value_) {
+        lv_obj_set_style_text_color(settings_search_value_, colorFromHex(theme.text), 0);
     }
     if (settings_view_value_) {
         lv_obj_set_style_text_color(settings_view_value_, colorFromHex(theme.text), 0);
@@ -1350,7 +1866,56 @@ void OtrDeviceScreen::applyTheme()
         lv_obj_set_style_text_color(row.name, colorFromHex(theme.text), 0);
     }
 
+    if (search_panel_) {
+        lv_obj_set_style_bg_color(search_panel_, colorFromHex(theme.panel), 0);
+        lv_obj_set_style_bg_opa(search_panel_, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(search_panel_, colorFromHex(theme.panel_border), 0);
+    }
+    if (search_title_) {
+        lv_obj_set_style_text_color(search_title_, colorFromHex(theme.text), 0);
+    }
+    if (search_query_label_) {
+        lv_obj_set_style_text_color(search_query_label_, colorFromHex(theme.subdued), 0);
+    }
+    if (search_query_value_) {
+        lv_obj_set_style_text_color(search_query_value_, colorFromHex(theme.text), 0);
+    }
+    if (search_filter_label_) {
+        lv_obj_set_style_text_color(search_filter_label_, colorFromHex(theme.subdued), 0);
+    }
+    if (search_filter_value_) {
+        lv_obj_set_style_text_color(search_filter_value_, colorFromHex(theme.text), 0);
+    }
+    if (search_hint_) {
+        lv_obj_set_style_text_color(search_hint_, colorFromHex(theme.subdued), 0);
+    }
+    if (search_status_) {
+        lv_obj_set_style_text_color(search_status_, colorFromHex(theme.subdued), 0);
+    }
+    if (search_results_panel_) {
+        lv_obj_set_style_bg_color(search_results_panel_, colorFromHex(theme.panel), 0);
+        lv_obj_set_style_bg_opa(search_results_panel_, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(search_results_panel_, colorFromHex(theme.panel_border), 0);
+    }
+    if (search_results_title_) {
+        lv_obj_set_style_text_color(search_results_title_, colorFromHex(theme.text), 0);
+    }
+    if (search_results_status_) {
+        lv_obj_set_style_text_color(search_results_status_, colorFromHex(theme.subdued), 0);
+    }
+    for (const auto& row : search_rows_) {
+        if (!row.container) {
+            continue;
+        }
+        lv_obj_set_style_bg_color(row.container, colorFromHex(theme.row), 0);
+        lv_obj_set_style_bg_opa(row.container, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(row.container, colorFromHex(theme.accent), 0);
+        lv_obj_set_style_text_color(row.index, colorFromHex(theme.subdued), 0);
+        lv_obj_set_style_text_color(row.name, colorFromHex(theme.text), 0);
+    }
+
     syncSettingsFocus();
+    syncSearchFocus();
 }
 
 void OtrDeviceScreen::settingsButtonEvent(lv_event_t* event)
@@ -1375,8 +1940,10 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
         return;
     }
 
+    pollSearch(playback);
+
     const auto now = std::chrono::steady_clock::now();
-    if (screensaver_mode_ != ScreensaverMode::Off && !screensaver_active_ && !settings_visible_) {
+    if (screensaver_mode_ != ScreensaverMode::Off && !screensaver_active_ && !settings_visible_ && !searchVisible()) {
         const auto timeout = timeoutDuration(screensaver_timeout_);
         if (timeout.count() > 0 && last_activity_.time_since_epoch().count() > 0 &&
             now - last_activity_ >= timeout) {
@@ -1476,6 +2043,7 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     syncSettingsLabels();
     updateScreensaverEffect();
     applyTheme();
+    renderSearch();
     syncBatteryState(battery);
 }
 

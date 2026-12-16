@@ -18,6 +18,9 @@ if(NOT OTR_USE_LVGL)
     list(FILTER OTRZERO_SOURCES EXCLUDE REGEX ".*/src/device/.*")
 endif()
 
+find_package(CURL REQUIRED)
+find_package(Threads REQUIRED)
+
 add_executable(${PROJECT_NAME}
     ${OTRZERO_SOURCES}
 )
@@ -26,6 +29,7 @@ target_include_directories(${PROJECT_NAME}
     PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}"
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party"
 )
 
 target_compile_definitions(${PROJECT_NAME}
@@ -33,6 +37,12 @@ target_compile_definitions(${PROJECT_NAME}
         OTR_USE_LVGL=$<BOOL:${OTR_USE_LVGL}>
         OTR_USE_SDL=$<BOOL:${OTR_USE_SDL}>
         LV_USE_SDL=$<BOOL:${OTR_USE_SDL}>
+)
+
+target_link_libraries(${PROJECT_NAME}
+    PRIVATE
+        CURL::libcurl
+        Threads::Threads
 )
 
 if(OTR_USE_LVGL)

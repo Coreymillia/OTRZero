@@ -100,6 +100,10 @@ More stations can be added later, and the custom URL entry lets you test new str
 
 ## Build and run
 
+The build now links `libcurl` for Radio Browser station search. Install the
+libcurl development headers first (for example `libcurl4-openssl-dev` on
+Debian/Raspbian); the runtime package depends on `libcurl4t64`.
+
 ### Host preview
 
 ```bash

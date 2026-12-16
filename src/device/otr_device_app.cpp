@@ -84,6 +84,13 @@ void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
 
     screen_.noteActivity();
 
+    if (screen_.searchVisible()) {
+        if (screen_.handleSearchKey(key, playback_)) {
+            return;
+        }
+        return;
+    }
+
     if (screen_.settingsVisible()) {
         if (screen_.handleSettingsKey(key, playback_)) {
             return;

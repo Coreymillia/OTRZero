@@ -23,10 +23,11 @@ std::size_t wrapIndex(std::size_t index, std::size_t size, int delta)
 
 }  // namespace
 
-PlaybackModel::PlaybackModel(std::vector<Station> stations)
-    : base_stations_(std::move(stations))
+PlaybackModel::PlaybackModel(std::vector<Station> stations, std::filesystem::path storage_path)
+    : repository_(std::move(stations), std::move(storage_path))
 {
-    rebuildStations();
+    (void)repository_.load();
+    stations_ = repository_.stations();
     if (stations_.empty()) {
         snapshot_.state = PlaybackState::Error;
         snapshot_.message = "No stations loaded.";
@@ -155,18 +156,93 @@ void PlaybackModel::addCustomStation(std::string url)
 
     const bool was_playing = snapshot_.playing;
     custom_stream_url_ = url;
-    const std::string station_name = "Custom " + std::to_string(custom_stations_.size() + 1);
-    custom_stations_.push_back({station_name, std::move(url), false});
-    rebuildStations();
-    if (!stations_.empty()) {
-        selected_index_ = stations_.size() - 1;
-        snapshot_.selected_index = selected_index_;
+
+    std::size_t custom_count = 0;
+    for (const Station& existing : stations_) {
+        if (existing.source == StationSource::Custom) {
+            ++custom_count;
+        }
     }
+
+    Station station;
+    station.name = "Custom " + std::to_string(custom_count + 1);
+    station.url = std::move(url);
+    station.source = StationSource::Custom;
+    const std::string key = stationKey(station);
+
+    (void)repository_.addStation(std::move(station));
+    reloadStations(false);
+
+    const std::size_t added_index = findStationIndex(key);
+    if (added_index < stations_.size()) {
+        selected_index_ = added_index;
+    } else if (!stations_.empty()) {
+        selected_index_ = stations_.size() - 1;
+    }
+    snapshot_.selected_index = selected_index_;
+
     if (was_playing && !stations_.empty()) {
         (void)playSelectedStation();
     } else {
         updateMessage();
     }
+}
+
+bool PlaybackModel::addStation(Station station)
+{
+    const bool was_playing = snapshot_.playing;
+    const std::string key = stationKey(station);
+    const bool saved = repository_.addStation(std::move(station));
+    reloadStations(false);
+
+    const std::size_t added_index = findStationIndex(key);
+    if (added_index < stations_.size()) {
+        selected_index_ = added_index;
+    } else if (!stations_.empty()) {
+        selected_index_ = stations_.size() - 1;
+    }
+    snapshot_.selected_index = selected_index_;
+
+    if (was_playing && !stations_.empty()) {
+        (void)playSelectedStation();
+    } else {
+        updateMessage();
+    }
+    return saved;
+}
+
+bool PlaybackModel::removeStation(const std::string& key)
+{
+    const std::string selected_key =
+        (!stations_.empty() && selected_index_ < stations_.size()) ? stationKey(stations_[selected_index_]) : std::string();
+    const bool saved = repository_.removeStation(key);
+    reloadStations(true);
+
+    const bool selected_still_exists = !selected_key.empty() && findStationIndex(selected_key) < stations_.size();
+    if (!selected_key.empty() && !selected_still_exists && snapshot_.playing) {
+        stop();
+    } else {
+        updateMessage();
+    }
+    return saved;
+}
+
+bool PlaybackModel::toggleFavorite(const Station& station)
+{
+    const bool saved = repository_.toggleFavorite(station);
+    reloadStations(true);
+    updateMessage();
+    return saved;
+}
+
+bool PlaybackModel::isFavorite(const Station& station) const
+{
+    return repository_.isFavorite(station);
+}
+
+std::vector<Station> PlaybackModel::favorites() const
+{
+    return repository_.favorites();
 }
 
 void PlaybackModel::update()
@@ -184,10 +260,14 @@ void PlaybackModel::update()
 
 PlaybackSnapshot PlaybackModel::snapshot() const { return snapshot_; }
 
-void PlaybackModel::rebuildStations()
+void PlaybackModel::reloadStations(bool preserve_selection)
 {
-    stations_ = base_stations_;
-    stations_.insert(stations_.end(), custom_stations_.begin(), custom_stations_.end());
+    const std::string selected_key =
+        (preserve_selection && !stations_.empty() && selected_index_ < stations_.size())
+            ? stationKey(stations_[selected_index_])
+            : std::string();
+
+    stations_ = repository_.stations();
 
     if (stations_.empty()) {
         selected_index_ = 0;
@@ -195,10 +275,29 @@ void PlaybackModel::rebuildStations()
         return;
     }
 
-    if (selected_index_ >= stations_.size()) {
-        selected_index_ = stations_.size() - 1;
+    std::size_t next_index = selected_index_;
+    if (!selected_key.empty()) {
+        const std::size_t matched_index = findStationIndex(selected_key);
+        if (matched_index < stations_.size()) {
+            next_index = matched_index;
+        }
     }
+    if (next_index >= stations_.size()) {
+        next_index = stations_.size() - 1;
+    }
+
+    selected_index_ = next_index;
     snapshot_.selected_index = selected_index_;
+}
+
+std::size_t PlaybackModel::findStationIndex(const std::string& key) const
+{
+    for (std::size_t index = 0; index < stations_.size(); ++index) {
+        if (stationKey(stations_[index]) == key) {
+            return index;
+        }
+    }
+    return stations_.size();
 }
 
 bool PlaybackModel::playSelectedStation()

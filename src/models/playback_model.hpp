@@ -2,10 +2,12 @@
 
 #include "audio/stream_player.hpp"
 #include "models/station.hpp"
+#include "models/station_repository.hpp"
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -30,7 +32,9 @@ struct PlaybackSnapshot {
 
 class PlaybackModel {
 public:
-    explicit PlaybackModel(std::vector<Station> stations = {});
+    explicit PlaybackModel(
+        std::vector<Station> stations = {},
+        std::filesystem::path storage_path = StationRepository::defaultStoragePath());
 
     const Station& selectedStation() const;
     std::vector<Station> stations() const;
@@ -45,14 +49,18 @@ public:
     void setVolume(int volume);
     void setMuted(bool muted);
     void addCustomStation(std::string url);
+    bool addStation(Station station);
+    bool removeStation(const std::string& key);
+    bool toggleFavorite(const Station& station);
+    bool isFavorite(const Station& station) const;
+    std::vector<Station> favorites() const;
 
     void update();
     PlaybackSnapshot snapshot() const;
     std::int32_t volumeStep() const noexcept;
 
 private:
-    std::vector<Station> base_stations_;
-    std::vector<Station> custom_stations_;
+    StationRepository repository_;
     std::vector<Station> stations_;
     std::string custom_stream_url_;
     std::size_t selected_index_ = 0;
@@ -60,7 +68,8 @@ private:
     StreamPlayer player_;
     std::chrono::steady_clock::time_point volume_feedback_until_{};
 
-    void rebuildStations();
+    void reloadStations(bool preserve_selection);
+    std::size_t findStationIndex(const std::string& key) const;
     bool playSelectedStation();
     void updateMessage();
 };

@@ -2,12 +2,14 @@
 
 #include "models/battery_model.hpp"
 #include "models/playback_model.hpp"
+#include "net/radio_browser_client.hpp"
 
 #include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #if OTR_USE_LVGL
 #include <lvgl.h>
@@ -40,6 +42,7 @@ public:
         Screensaver,
         Timeout,
         Url,
+        Search,
         Back,
     };
 
@@ -65,6 +68,7 @@ public:
     void render(const PlaybackModel& playback, const BatterySnapshot& battery);
 
     bool settingsVisible() const noexcept { return settings_visible_; }
+    bool searchVisible() const noexcept { return search_mode_ != SearchMode::Closed; }
     bool screensaverActive() const noexcept { return screensaver_active_; }
     void noteActivity();
     void toggleScreensaver();
@@ -76,6 +80,7 @@ public:
     void cycleView();
     void cycleTheme();
     bool handleSettingsKey(std::uint32_t key, PlaybackModel& playback);
+    bool handleSearchKey(std::uint32_t key, PlaybackModel& playback);
 
 private:
     struct Row {
@@ -84,7 +89,19 @@ private:
         lv_obj_t* name = nullptr;
     };
 
+    enum class SearchMode {
+        Closed,
+        Input,
+        Results,
+    };
+
+    enum class SearchFocus {
+        Query,
+        Filter,
+    };
+
     static constexpr std::size_t kVisibleRows = 6;
+    static constexpr std::size_t kSearchVisibleRows = 6;
 
     lv_obj_t* root_ = nullptr;
     lv_obj_t* header_ = nullptr;
@@ -103,6 +120,7 @@ private:
     lv_obj_t* settings_screensaver_row_ = nullptr;
     lv_obj_t* settings_timeout_row_ = nullptr;
     lv_obj_t* settings_url_row_ = nullptr;
+    lv_obj_t* settings_search_row_ = nullptr;
     lv_obj_t* settings_view_value_ = nullptr;
     lv_obj_t* settings_theme_value_ = nullptr;
     lv_obj_t* settings_screensaver_value_ = nullptr;
@@ -110,6 +128,7 @@ private:
     lv_obj_t* settings_url_label_ = nullptr;
     lv_obj_t* settings_url_value_ = nullptr;
     lv_obj_t* settings_url_editor_ = nullptr;
+    lv_obj_t* settings_search_value_ = nullptr;
     lv_obj_t* settings_status_ = nullptr;
     lv_obj_t* settings_close_ = nullptr;
     lv_obj_t* settings_button_label_ = nullptr;
@@ -130,10 +149,33 @@ private:
     lv_obj_t* screensaver_panel_ = nullptr;
     lv_obj_t* screensaver_title_ = nullptr;
     lv_obj_t* screensaver_hint_ = nullptr;
+    lv_obj_t* search_panel_ = nullptr;
+    lv_obj_t* search_title_ = nullptr;
+    lv_obj_t* search_query_row_ = nullptr;
+    lv_obj_t* search_query_label_ = nullptr;
+    lv_obj_t* search_query_value_ = nullptr;
+    lv_obj_t* search_filter_row_ = nullptr;
+    lv_obj_t* search_filter_label_ = nullptr;
+    lv_obj_t* search_filter_value_ = nullptr;
+    lv_obj_t* search_hint_ = nullptr;
+    lv_obj_t* search_status_ = nullptr;
+    lv_obj_t* search_results_panel_ = nullptr;
+    lv_obj_t* search_results_title_ = nullptr;
+    lv_obj_t* search_results_status_ = nullptr;
     std::array<lv_obj_t*, 8> screensaver_objects_{};
     std::array<Row, kVisibleRows> rows_{};
+    std::array<Row, kSearchVisibleRows> search_rows_{};
     bool settings_visible_ = false;
     bool custom_url_editing_ = false;
+    SearchMode search_mode_ = SearchMode::Closed;
+    SearchFocus search_focus_ = SearchFocus::Query;
+    bool search_use_otr_preset_ = true;
+    bool search_loading_ = false;
+    std::string search_query_;
+    std::string search_status_text_;
+    std::vector<Station> search_results_;
+    std::size_t search_selected_ = 0;
+    RadioBrowserClient search_client_;
     ScreensaverMode screensaver_mode_ = ScreensaverMode::Wave;
     bool screensaver_active_ = false;
     std::string custom_url_draft_;
@@ -159,6 +201,14 @@ private:
     void syncSettingsLabels();
     void syncSettingsFocus();
     void syncCustomUrlEditor();
+    void syncSearchVisibility();
+    void syncSearchLabels();
+    void syncSearchFocus();
+    void openSearch();
+    void closeSearch(bool return_to_settings);
+    void submitSearch();
+    void pollSearch(const PlaybackModel& playback);
+    void renderSearch();
     void applyTheme();
     void updateScreensaverEffect();
 };
