@@ -2,7 +2,7 @@
 
 OTRZero is a CardputerZero old-time radio streamer app.
 
-Current status: V1 is ready for the CardputerZero developer portal and AppLaunch packaging.
+Current release: v1.1.0 is ready for the CardputerZero developer portal and AppLaunch packaging.
 
 It is now a working AppLaunch foreground app with:
 
@@ -33,11 +33,15 @@ V1 is in a good finished state for the app store submission:
 
 ## Device photos
 
-These images were taken from the current device build.
+These images were captured from the current v1.1.0 device build.
 
-| Screensaver | Station list | Radio view | Settings |
-| --- | --- | --- | --- |
-| ![OTRZero screensaver](Images/IMG_20261208_133209527_HDR.jpg) | ![OTRZero station list](Images/IMG_20261208_133357770_HDR.jpg) | ![OTRZero radio view](Images/IMG_20261208_133340365_HDR.jpg) | ![OTRZero settings menu](Images/IMG_20261208_133242862_HDR.jpg) |
+| Screensaver | Station list | Station search |
+| --- | --- | --- |
+| ![OTRZero screensaver](Images/IMG_20261216_093637129_HDR.jpg) | ![OTRZero station list](Images/IMG_20261216_093650946_HDR.jpg) | ![OTRZero station search](Images/IMG_20261216_093827001_HDR.jpg) |
+
+| Radio view | Settings |
+| --- | --- |
+| ![OTRZero radio view](Images/IMG_20261208_133340365_HDR.jpg) | ![OTRZero settings menu](Images/IMG_20261208_133242862_HDR.jpg) |
 
 ## Controls
 
