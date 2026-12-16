@@ -141,8 +141,9 @@ void OtrUiShell::draw(std::ostream& out, const PlaybackModel& playback) const
         }
         const Station& item = stations[index];
         const bool active = index == selected;
+        const std::string item_name = (item.is_favorite ? "* " : "") + item.name;
         out << (active ? "║▶" : "║ ") << std::right << std::setw(2) << (index + 1) << ". "
-            << std::left << std::setw(33) << item.name << (active ? "║" : "║") << "\n";
+            << std::left << std::setw(31) << item_name << (active ? "║" : "║") << "\n";
     }
 
     if (stations.empty()) {

@@ -514,6 +514,32 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_text_font(search_results_status_, &lv_font_montserrat_10, 0);
     lv_obj_align(search_results_status_, LV_ALIGN_TOP_LEFT, 0, 118);
 
+    delete_panel_ = lv_obj_create(root_);
+    lv_obj_remove_style_all(delete_panel_);
+    lv_obj_set_size(delete_panel_, 260, 100);
+    lv_obj_set_style_radius(delete_panel_, 8, 0);
+    lv_obj_set_style_border_width(delete_panel_, 1, 0);
+    lv_obj_set_style_pad_all(delete_panel_, 8, 0);
+    lv_obj_clear_flag(delete_panel_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(delete_panel_, LV_OBJ_FLAG_HIDDEN);
+
+    delete_title_ = lv_label_create(delete_panel_);
+    lv_label_set_text(delete_title_, "Delete Station?");
+    lv_obj_set_style_text_font(delete_title_, &lv_font_montserrat_12, 0);
+    lv_obj_align(delete_title_, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    delete_station_ = lv_label_create(delete_panel_);
+    lv_label_set_text(delete_station_, "Station name");
+    lv_label_set_long_mode(delete_station_, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(delete_station_, 244);
+    lv_obj_set_style_text_font(delete_station_, &lv_font_montserrat_10, 0);
+    lv_obj_align(delete_station_, LV_ALIGN_TOP_LEFT, 0, 20);
+
+    delete_hint_ = lv_label_create(delete_panel_);
+    lv_label_set_text(delete_hint_, "Y: Delete    N / Esc: Cancel");
+    lv_obj_set_style_text_font(delete_hint_, &lv_font_montserrat_10, 0);
+    lv_obj_align(delete_hint_, LV_ALIGN_TOP_LEFT, 0, 66);
+
     station_ = lv_label_create(root_);
     lv_label_set_text(station_, "1940s Radio");
     lv_obj_set_style_text_font(station_, &lv_font_montserrat_14, 0);
@@ -590,7 +616,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_align(message_, LV_ALIGN_TOP_LEFT, 8, 143);
 
     footer_ = lv_label_create(root_);
-    lv_label_set_text(footer_, "Tab menu | 8 saver | arrows nav");
+    lv_label_set_text(footer_, "Tab menu | 8 saver | Bksp delete");
     lv_obj_set_style_text_font(footer_, &lv_font_montserrat_10, 0);
     lv_obj_align(footer_, LV_ALIGN_BOTTOM_LEFT, 8, -1);
 
@@ -637,9 +663,11 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
 
     syncSettingsVisibility();
     syncSearchVisibility();
+    syncDeleteConfirmVisibility();
     syncViewVisibility();
     syncSettingsLabels();
     syncSearchLabels();
+    syncDeleteConfirmLabels();
     syncScreensaverState();
     applyTheme();
     return true;
@@ -709,6 +737,10 @@ void OtrDeviceScreen::destroy()
     search_results_panel_ = nullptr;
     search_results_title_ = nullptr;
     search_results_status_ = nullptr;
+    delete_panel_ = nullptr;
+    delete_title_ = nullptr;
+    delete_station_ = nullptr;
+    delete_hint_ = nullptr;
     screensaver_objects_ = {};
     rows_ = {};
     search_rows_ = {};
@@ -721,6 +753,9 @@ void OtrDeviceScreen::destroy()
     search_status_text_.clear();
     search_results_.clear();
     search_selected_ = 0;
+    delete_confirm_visible_ = false;
+    delete_target_key_.clear();
+    delete_target_name_.clear();
     settings_visible_ = false;
     custom_url_editing_ = false;
     screensaver_mode_ = ScreensaverMode::Wave;
@@ -1700,6 +1735,73 @@ void OtrDeviceScreen::renderSearch()
     }
 }
 
+void OtrDeviceScreen::requestDelete(const PlaybackModel& playback)
+{
+    if (playback.snapshot().state != PlaybackState::Stopped) {
+        return;
+    }
+    const std::vector<Station> stations = playback.stations();
+    if (stations.empty()) {
+        return;
+    }
+    const std::size_t index = std::min(playback.snapshot().selected_index, stations.size() - 1);
+    delete_target_key_ = stationKey(stations[index]);
+    delete_target_name_ = stations[index].name;
+    delete_confirm_visible_ = true;
+    syncDeleteConfirmVisibility();
+    syncDeleteConfirmLabels();
+}
+
+bool OtrDeviceScreen::handleDeleteConfirmKey(std::uint32_t key, PlaybackModel& playback)
+{
+    if (!delete_confirm_visible_) {
+        return false;
+    }
+
+    if (key == 'y' || key == 'Y') {
+        if (!delete_target_key_.empty()) {
+            playback.removeStation(delete_target_key_);
+        }
+        closeDeleteConfirm();
+        return true;
+    }
+    if (key == 'n' || key == 'N' || key == device_key::Escape || key == device_key::Menu) {
+        closeDeleteConfirm();
+        return true;
+    }
+    return true;
+}
+
+void OtrDeviceScreen::closeDeleteConfirm()
+{
+    delete_confirm_visible_ = false;
+    delete_target_key_.clear();
+    delete_target_name_.clear();
+    syncDeleteConfirmVisibility();
+    syncDeleteConfirmLabels();
+}
+
+void OtrDeviceScreen::syncDeleteConfirmVisibility()
+{
+    if (!delete_panel_) {
+        return;
+    }
+    if (delete_confirm_visible_) {
+        lv_obj_clear_flag(delete_panel_, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(delete_panel_);
+        lv_obj_align(delete_panel_, LV_ALIGN_CENTER, 0, 0);
+    } else {
+        lv_obj_add_flag(delete_panel_, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+void OtrDeviceScreen::syncDeleteConfirmLabels()
+{
+    if (delete_station_) {
+        lv_label_set_text(delete_station_, delete_target_name_.empty() ? "Station" : delete_target_name_.c_str());
+    }
+}
+
 void OtrDeviceScreen::applyTheme()
 {
     if (!root_) {
@@ -1903,6 +2005,20 @@ void OtrDeviceScreen::applyTheme()
     if (search_results_status_) {
         lv_obj_set_style_text_color(search_results_status_, colorFromHex(theme.subdued), 0);
     }
+    if (delete_panel_) {
+        lv_obj_set_style_bg_color(delete_panel_, colorFromHex(theme.panel), 0);
+        lv_obj_set_style_bg_opa(delete_panel_, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(delete_panel_, colorFromHex(theme.accent), 0);
+    }
+    if (delete_title_) {
+        lv_obj_set_style_text_color(delete_title_, colorFromHex(theme.text), 0);
+    }
+    if (delete_station_) {
+        lv_obj_set_style_text_color(delete_station_, colorFromHex(theme.accent), 0);
+    }
+    if (delete_hint_) {
+        lv_obj_set_style_text_color(delete_hint_, colorFromHex(theme.subdued), 0);
+    }
     for (const auto& row : search_rows_) {
         if (!row.container) {
             continue;
@@ -1943,7 +2059,8 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     pollSearch(playback);
 
     const auto now = std::chrono::steady_clock::now();
-    if (screensaver_mode_ != ScreensaverMode::Off && !screensaver_active_ && !settings_visible_ && !searchVisible()) {
+    if (screensaver_mode_ != ScreensaverMode::Off && !screensaver_active_ && !settings_visible_ &&
+        !searchVisible() && !deleteConfirmVisible()) {
         const auto timeout = timeoutDuration(screensaver_timeout_);
         if (timeout.count() > 0 && last_activity_.time_since_epoch().count() > 0 &&
             now - last_activity_ >= timeout) {
@@ -2023,7 +2140,8 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
             index_text.insert(index_text.begin(), '0');
         }
         lv_label_set_text(rows_[row].index, index_text.c_str());
-        lv_label_set_text(rows_[row].name, station.name.c_str());
+        const std::string display_name = (station.is_favorite ? "* " : "") + station.name;
+        lv_label_set_text(rows_[row].name, display_name.c_str());
         lv_obj_set_pos(rows_[row].container, kListX, kListY + static_cast<int>(row) * (kRowHeight + kRowGap));
         lv_obj_set_style_bg_color(rows_[row].container,
                                   colorFromHex(index == selected ? themeInfo(theme_).colors.row_active
@@ -2043,6 +2161,8 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     syncSettingsLabels();
     updateScreensaverEffect();
     applyTheme();
+    syncDeleteConfirmVisibility();
+    syncDeleteConfirmLabels();
     renderSearch();
     syncBatteryState(battery);
 }

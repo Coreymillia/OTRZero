@@ -84,6 +84,11 @@ void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
 
     screen_.noteActivity();
 
+    if (screen_.deleteConfirmVisible()) {
+        screen_.handleDeleteConfirmKey(key, playback_);
+        return;
+    }
+
     if (screen_.searchVisible()) {
         if (screen_.handleSearchKey(key, playback_)) {
             return;
@@ -98,6 +103,10 @@ void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
         return;
     }
 
+    if (key == device_key::Backspace) {
+        screen_.requestDelete(playback_);
+        return;
+    }
     if (key == device_key::Key8) {
         screen_.toggleScreensaver();
         return;

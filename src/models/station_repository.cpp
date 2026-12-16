@@ -9,7 +9,9 @@
 namespace otr {
 namespace {
 
-constexpr const char* kStoreHeader = "OTRZero stations 1";
+constexpr const char* kStoreHeader = "OTRZero stations 2";
+constexpr const char* kStoreHeaderV1 = "OTRZero stations 1";
+constexpr const char* kRemovedRecordPrefix = "!removed\t";
 constexpr const char* kStoreFile = "playlist";
 
 void setError(std::string* error_out, const std::string& message)
@@ -186,6 +188,7 @@ bool StationRepository::load(std::string* error_out)
     }
 
     user_stations_.clear();
+    removed_builtin_keys_.clear();
 
     std::error_code ec;
     if (!std::filesystem::exists(storage_path_, ec)) {
@@ -210,12 +213,14 @@ bool StationRepository::load(std::string* error_out)
     if (!header.empty() && header.back() == '\r') {
         header.pop_back();
     }
-    if (header != kStoreHeader) {
+    const bool is_v1 = header == kStoreHeaderV1;
+    if (header != kStoreHeader && !is_v1) {
         setError(error_out, "unsupported station store header");
         return false;
     }
 
     std::vector<Station> loaded;
+    std::vector<std::string> removed_keys;
     std::string line;
     std::size_t line_number = 1;
     while (std::getline(in, line)) {
@@ -224,6 +229,19 @@ bool StationRepository::load(std::string* error_out)
             line.pop_back();
         }
         if (line.empty()) {
+            continue;
+        }
+
+        if (!is_v1 && line.rfind(kRemovedRecordPrefix, 0) == 0) {
+            std::string removed_key;
+            if (!unescapeField(line.substr(std::char_traits<char>::length(kRemovedRecordPrefix)), removed_key) ||
+                removed_key.empty()) {
+                setError(error_out, "invalid removed station record at line " + std::to_string(line_number));
+                return false;
+            }
+            if (std::find(removed_keys.begin(), removed_keys.end(), removed_key) == removed_keys.end()) {
+                removed_keys.push_back(std::move(removed_key));
+            }
             continue;
         }
 
@@ -270,6 +288,7 @@ bool StationRepository::load(std::string* error_out)
     }
 
     user_stations_ = std::move(loaded);
+    removed_builtin_keys_ = std::move(removed_keys);
     return true;
 }
 
@@ -313,6 +332,9 @@ bool StationRepository::save(std::string* error_out) const
                 << (station.is_default ? 1 : 0) << '\t'
                 << (station.is_favorite ? 1 : 0) << '\n';
         }
+        for (const std::string& removed_key : removed_builtin_keys_) {
+            out << kRemovedRecordPrefix << escapeField(removed_key) << '\n';
+        }
 
         out.flush();
         write_failed = !out.good();
@@ -338,13 +360,23 @@ bool StationRepository::save(std::string* error_out) const
 
 std::vector<Station> StationRepository::stations() const
 {
-    std::vector<Station> merged = builtin_stations_;
+    std::vector<Station> merged;
+    merged.reserve(builtin_stations_.size() + user_stations_.size());
+    for (const Station& builtin : builtin_stations_) {
+        if (!isBuiltinRemoved(stationKey(builtin))) {
+            merged.push_back(builtin);
+        }
+    }
+
     for (const Station& user_station : user_stations_) {
         const std::string key = stationKey(user_station);
+        if (isBuiltinRemoved(key)) {
+            continue;
+        }
         bool applied_to_builtin = false;
-        for (std::size_t index = 0; index < builtin_stations_.size(); ++index) {
-            if (stationKey(builtin_stations_[index]) == key) {
-                merged[index].is_favorite = user_station.is_favorite;
+        for (Station& merged_station : merged) {
+            if (stationKey(merged_station) == key) {
+                merged_station.is_favorite = user_station.is_favorite;
                 applied_to_builtin = true;
                 break;
             }
@@ -388,34 +420,64 @@ bool StationRepository::matchesBuiltin(const std::string& key) const
     return false;
 }
 
+bool StationRepository::isBuiltinRemoved(const std::string& key) const
+{
+    return std::find(removed_builtin_keys_.begin(), removed_builtin_keys_.end(), key) != removed_builtin_keys_.end();
+}
+
+bool StationRepository::eraseRemovedBuiltin(const std::string& key)
+{
+    const auto it = std::find(removed_builtin_keys_.begin(), removed_builtin_keys_.end(), key);
+    if (it == removed_builtin_keys_.end()) {
+        return false;
+    }
+    removed_builtin_keys_.erase(it);
+    return true;
+}
+
 bool StationRepository::addStation(Station station, std::string* error_out)
 {
     const std::string key = stationKey(station);
+    const bool unhidden_builtin = eraseRemovedBuiltin(key);
     auto existing = std::find_if(user_stations_.begin(), user_stations_.end(),
                                  [&key](const Station& item) { return stationKey(item) == key; });
 
     if (existing != user_stations_.end()) {
         station.is_favorite = station.is_favorite || existing->is_favorite;
         *existing = std::move(station);
-    } else if (matchesBuiltin(key) && !station.is_favorite) {
-        // The built-in copy is already present in the merged station list.
-        return true;
-    } else {
+        return save(error_out);
+    }
+    if (matchesBuiltin(key)) {
+        if (!station.is_favorite) {
+            // The built-in copy is already present in the merged station list.
+            return unhidden_builtin ? save(error_out) : true;
+        }
         user_stations_.push_back(std::move(station));
+        return save(error_out);
     }
 
+    user_stations_.push_back(std::move(station));
     return save(error_out);
 }
 
 bool StationRepository::removeStation(const std::string& key, std::string* error_out)
 {
+    bool changed = false;
     const auto previous_size = user_stations_.size();
     user_stations_.erase(
         std::remove_if(user_stations_.begin(), user_stations_.end(),
                        [&key](const Station& item) { return stationKey(item) == key; }),
         user_stations_.end());
+    if (user_stations_.size() != previous_size) {
+        changed = true;
+    }
 
-    if (user_stations_.size() == previous_size) {
+    if (matchesBuiltin(key) && !isBuiltinRemoved(key)) {
+        removed_builtin_keys_.push_back(key);
+        changed = true;
+    }
+
+    if (!changed) {
         return true;
     }
     return save(error_out);
@@ -424,9 +486,13 @@ bool StationRepository::removeStation(const std::string& key, std::string* error
 bool StationRepository::toggleFavorite(const Station& station, std::string* error_out)
 {
     const std::string key = stationKey(station);
+    const bool currently_favorite = isFavorite(station);
+    if (!currently_favorite) {
+        eraseRemovedBuiltin(key);
+    }
+
     auto existing = std::find_if(user_stations_.begin(), user_stations_.end(),
                                  [&key](const Station& item) { return stationKey(item) == key; });
-    const bool currently_favorite = isFavorite(station);
 
     if (currently_favorite) {
         if (existing != user_stations_.end()) {

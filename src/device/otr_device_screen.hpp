@@ -69,6 +69,7 @@ public:
 
     bool settingsVisible() const noexcept { return settings_visible_; }
     bool searchVisible() const noexcept { return search_mode_ != SearchMode::Closed; }
+    bool deleteConfirmVisible() const noexcept { return delete_confirm_visible_; }
     bool screensaverActive() const noexcept { return screensaver_active_; }
     void noteActivity();
     void toggleScreensaver();
@@ -81,6 +82,8 @@ public:
     void cycleTheme();
     bool handleSettingsKey(std::uint32_t key, PlaybackModel& playback);
     bool handleSearchKey(std::uint32_t key, PlaybackModel& playback);
+    void requestDelete(const PlaybackModel& playback);
+    bool handleDeleteConfirmKey(std::uint32_t key, PlaybackModel& playback);
 
 private:
     struct Row {
@@ -162,6 +165,10 @@ private:
     lv_obj_t* search_results_panel_ = nullptr;
     lv_obj_t* search_results_title_ = nullptr;
     lv_obj_t* search_results_status_ = nullptr;
+    lv_obj_t* delete_panel_ = nullptr;
+    lv_obj_t* delete_title_ = nullptr;
+    lv_obj_t* delete_station_ = nullptr;
+    lv_obj_t* delete_hint_ = nullptr;
     std::array<lv_obj_t*, 8> screensaver_objects_{};
     std::array<Row, kVisibleRows> rows_{};
     std::array<Row, kSearchVisibleRows> search_rows_{};
@@ -176,6 +183,9 @@ private:
     std::vector<Station> search_results_;
     std::size_t search_selected_ = 0;
     RadioBrowserClient search_client_;
+    bool delete_confirm_visible_ = false;
+    std::string delete_target_key_;
+    std::string delete_target_name_;
     ScreensaverMode screensaver_mode_ = ScreensaverMode::Wave;
     bool screensaver_active_ = false;
     std::string custom_url_draft_;
@@ -209,6 +219,9 @@ private:
     void submitSearch();
     void pollSearch(const PlaybackModel& playback);
     void renderSearch();
+    void syncDeleteConfirmVisibility();
+    void syncDeleteConfirmLabels();
+    void closeDeleteConfirm();
     void applyTheme();
     void updateScreensaverEffect();
 };

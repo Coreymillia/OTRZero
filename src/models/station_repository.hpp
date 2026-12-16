@@ -40,7 +40,7 @@ public:
     // unless the incoming station explicitly marks itself as a favorite.
     bool addStation(Station station, std::string* error_out = nullptr);
 
-    // Remove a user station or a built-in favorite override by key.
+    // Remove a user station or persistently delete a built-in station by key.
     bool removeStation(const std::string& key, std::string* error_out = nullptr);
 
     // Toggle favorite state for a built-in or user station.
@@ -49,9 +49,12 @@ public:
 private:
     std::vector<Station> builtin_stations_;
     std::vector<Station> user_stations_;
+    std::vector<std::string> removed_builtin_keys_;
     std::filesystem::path storage_path_;
 
     bool matchesBuiltin(const std::string& key) const;
+    bool isBuiltinRemoved(const std::string& key) const;
+    bool eraseRemovedBuiltin(const std::string& key);
 };
 
 }  // namespace otr
