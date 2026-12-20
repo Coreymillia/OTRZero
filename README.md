@@ -2,7 +2,7 @@
 
 OTRZero is a CardputerZero old-time radio streamer app.
 
-Current release: v1.1.1 is ready for the CardputerZero developer portal and AppLaunch packaging.
+Current release: v1.1.2 is ready for the CardputerZero developer portal and AppLaunch packaging.
 
 It is now a working AppLaunch foreground app with:
 
@@ -18,6 +18,7 @@ It is now a working AppLaunch foreground app with:
 - full-screen text-free screensavers: Scope, Rain, Orbit, Pulse, CRT, Tetriminos, Plasma, Fractal, Spectrum, VU, S-Meter, Waterfall
 - audio-reactive screensavers driven by the device audio output monitor (Scope waveform, Rain, Orbit, Pulse, Spectrum, VU, S-Meter, Waterfall)
 - screensaver timeout settings and a manual screen-blank hotkey
+- Tetris vs CPU game with start-menu level/speed selection, on-device collapsible Controls key remapping, and radio audio continuing in the background
 - AppLaunch packaging for normal launcher use alongside other apps
 
 The app uses `ffplay` as the current stream backend, so the device must have `ffmpeg`/`ffplay` and working audio output available. The audio follows the device’s normal Linux/PulseAudio/PipeWire routing, so if you plug in the 3.5 mm jack it should play through whatever sink the system selects.
@@ -28,7 +29,7 @@ V1 is in a good finished state for the app store submission:
 
 - station browsing, search, favorites, deletion, and playback are working on-device
 - custom URL entry, search results, and favorites persist through the local playlist repository
-- a settings menu provides view, theme, screensaver, timeout, URL, and search controls
+- a settings menu provides view, theme, screensaver, timeout, URL, search, QR, and Games controls
 - 6 theme presets are available, with a vintage radio console default
 - the Radio view uses a shortwave cabinet layout driven by the active theme colors
 - battery level is shown in the top bar when available
@@ -55,6 +56,7 @@ These images were captured from the device build.
 - `Z / C` — cycle views (List, Radio, ...)
 - `Tab` or `Menu` — open settings
 - `j` — station search (same Radio Browser search as Settings → Search)
+- `G` or `Fn+U` — launch Tetris vs CPU (radio keeps playing in the background)
 - `H` — toggle the key sheet / help overlay
 - `8` — toggle screensaver
 - `Enter` — play / stop current station depending on state
@@ -84,6 +86,16 @@ Settings currently include:
 - URL: enter and persist a custom direct stream URL
 - Search: search Radio Browser with optional OTR tag preset
 - QR Codes: full-screen QR overlay for the eBay store, YouTube channel, and OTRZero GitHub repo
+- Games: launch Tetris vs CPU (start menu lets you pick Start level, Speed, and the collapsible Controls key remap panel)
+
+### Tetris
+
+Launch Tetris vs CPU from `Settings → Games → Enter`, or from the main screen with `G` / `Fn+U`. The radio stream keeps playing while you play; audio only stops when you stop it from the main screen.
+
+- Start menu: `Up / Down` selects Start level, Speed, or Controls; `Left / Right` changes the value; `Enter` starts.
+- On-device Controls panel: select `Controls` in the start menu and press `Enter` or `Right` to expand it. `Up / Down` picks an action, `Enter` captures a new key, `Esc` or `Left` collapses back to the menu. Duplicate bindings are rejected.
+- Key settings (and start level/speed defaults) are saved to `$XDG_DATA_HOME/otrzero/tetris.ini` (or `~/.local/share/otrzero/tetris.ini`).
+- In game: `Esc` exits back to where you launched it; `Enter` restarts from the game-over screen. Default keys: `A` left, `D` right, `S` soft drop, `Space` hard drop, `W` rotate CW, `Q` rotate CCW, `C` hold.
 
 ### URL entry
 
@@ -174,8 +186,8 @@ The portal/AppStore metadata lives in `app-builder.json`. For submission, the im
 To install on the device:
 
 ```bash
-scp dist/otrzero_1.1.1-m5stack1_arm64.deb pi@<device-ip>:/tmp/
-ssh pi@<device-ip> "sudo dpkg -i /tmp/otrzero_1.1.1-m5stack1_arm64.deb && sudo systemctl restart APPLaunch.service"
+scp dist/otrzero_1.1.2-m5stack1_arm64.deb pi@<device-ip>:/tmp/
+ssh pi@<device-ip> "sudo dpkg -i /tmp/otrzero_1.1.2-m5stack1_arm64.deb && sudo systemctl restart APPLaunch.service"
 ```
 
 ## Design notes

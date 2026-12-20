@@ -39,6 +39,8 @@ private:
     int input_fd_ = -1;
     std::string input_path_;
     bool shift_pressed_ = false;
+    std::uint16_t active_key_code_ = 0;
+    std::uint32_t active_mapped_key_ = 0;
 
     static void desktopKeyboardEvent(lv_event_t* event);
     void handleDesktopKey(lv_indev_t* indev);

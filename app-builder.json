@@ -1,6 +1,6 @@
 {
   "package_name": "otrzero",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "app_name": "OTRZero",
   "bin_name": "otrzero",
   "description": "CardputerZero old-time radio streamer app",

@@ -24,5 +24,6 @@ constexpr std::uint32_t Backspace = 0x10011;
 constexpr std::uint32_t VolumeDown = 0x10012;
 constexpr std::uint32_t VolumeUp = 0x10013;
 constexpr std::uint32_t Mute = 0x10014;
+constexpr std::uint32_t Games = 0x10015;
 
 }  // namespace otr::device_key

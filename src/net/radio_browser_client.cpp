@@ -19,7 +19,7 @@ namespace {
 
 using Json = nlohmann::json;
 
-constexpr const char* kUserAgent = "OTRZero/1.1.1";
+constexpr const char* kUserAgent = "OTRZero/1.1.2";
 constexpr const char* kSearchPath = "/json/stations/search?hidebroken=true";
 constexpr const char* kOtrPresetTag = "old time radio";
 constexpr long kConnectTimeoutMs = 5000L;

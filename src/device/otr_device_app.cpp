@@ -69,7 +69,16 @@ void OtrDeviceApp::pollBatteryIfDue()
 
 void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
 {
+    if (screen_.gameActive()) {
+        screen_.handleTetrisKey(key, pressed);
+        return;
+    }
     if (!pressed) {
+        return;
+    }
+
+    if (key == device_key::Games) {
+        screen_.openTetris();
         return;
     }
 
@@ -131,6 +140,10 @@ void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
     }
     if (key == 'h' || key == 'H') {
         screen_.toggleHelp();
+        return;
+    }
+    if (key == 'g' || key == 'G') {
+        screen_.openTetris();
         return;
     }
     if (key == device_key::Left || key == 'z' || key == 'Z') {

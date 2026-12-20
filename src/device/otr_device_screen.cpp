@@ -1204,7 +1204,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_theme_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_theme_row_);
     lv_obj_set_size(settings_theme_row_, 198, 14);
-    lv_obj_align(settings_theme_row_, LV_ALIGN_TOP_LEFT, 0, 28);
+    lv_obj_align(settings_theme_row_, LV_ALIGN_TOP_LEFT, 0, 27);
     lv_obj_set_style_radius(settings_theme_row_, 4, 0);
     lv_obj_set_style_border_width(settings_theme_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_theme_row_, 4, 0);
@@ -1226,7 +1226,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_screensaver_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_screensaver_row_);
     lv_obj_set_size(settings_screensaver_row_, 198, 14);
-    lv_obj_align(settings_screensaver_row_, LV_ALIGN_TOP_LEFT, 0, 42);
+    lv_obj_align(settings_screensaver_row_, LV_ALIGN_TOP_LEFT, 0, 40);
     lv_obj_set_style_radius(settings_screensaver_row_, 4, 0);
     lv_obj_set_style_border_width(settings_screensaver_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_screensaver_row_, 4, 0);
@@ -1248,7 +1248,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_timeout_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_timeout_row_);
     lv_obj_set_size(settings_timeout_row_, 198, 14);
-    lv_obj_align(settings_timeout_row_, LV_ALIGN_TOP_LEFT, 0, 56);
+    lv_obj_align(settings_timeout_row_, LV_ALIGN_TOP_LEFT, 0, 53);
     lv_obj_set_style_radius(settings_timeout_row_, 4, 0);
     lv_obj_set_style_border_width(settings_timeout_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_timeout_row_, 4, 0);
@@ -1270,7 +1270,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_url_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_url_row_);
     lv_obj_set_size(settings_url_row_, 198, 16);
-    lv_obj_align(settings_url_row_, LV_ALIGN_TOP_LEFT, 0, 70);
+    lv_obj_align(settings_url_row_, LV_ALIGN_TOP_LEFT, 0, 66);
     lv_obj_set_style_radius(settings_url_row_, 4, 0);
     lv_obj_set_style_border_width(settings_url_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_url_row_, 4, 0);
@@ -1305,7 +1305,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_search_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_search_row_);
     lv_obj_set_size(settings_search_row_, 198, 14);
-    lv_obj_align(settings_search_row_, LV_ALIGN_TOP_LEFT, 0, 86);
+    lv_obj_align(settings_search_row_, LV_ALIGN_TOP_LEFT, 0, 83);
     lv_obj_set_style_radius(settings_search_row_, 4, 0);
     lv_obj_set_style_border_width(settings_search_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_search_row_, 4, 0);
@@ -1327,7 +1327,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_qr_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_qr_row_);
     lv_obj_set_size(settings_qr_row_, 198, 14);
-    lv_obj_align(settings_qr_row_, LV_ALIGN_TOP_LEFT, 0, 100);
+    lv_obj_align(settings_qr_row_, LV_ALIGN_TOP_LEFT, 0, 96);
     lv_obj_set_style_radius(settings_qr_row_, 4, 0);
     lv_obj_set_style_border_width(settings_qr_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_qr_row_, 4, 0);
@@ -1346,12 +1346,34 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_text_font(settings_qr_value_, &lv_font_montserrat_10, 0);
     lv_obj_align(settings_qr_value_, LV_ALIGN_RIGHT_MID, 0, 0);
 
+    settings_games_row_ = lv_obj_create(settings_panel_);
+    lv_obj_remove_style_all(settings_games_row_);
+    lv_obj_set_size(settings_games_row_, 198, 14);
+    lv_obj_align(settings_games_row_, LV_ALIGN_TOP_LEFT, 0, 109);
+    lv_obj_set_style_radius(settings_games_row_, 4, 0);
+    lv_obj_set_style_border_width(settings_games_row_, 1, 0);
+    lv_obj_set_style_pad_left(settings_games_row_, 4, 0);
+    lv_obj_set_style_pad_right(settings_games_row_, 4, 0);
+    lv_obj_set_style_pad_top(settings_games_row_, 1, 0);
+    lv_obj_set_style_pad_bottom(settings_games_row_, 1, 0);
+    lv_obj_clear_flag(settings_games_row_, LV_OBJ_FLAG_SCROLLABLE);
+
+    settings_games_label_ = lv_label_create(settings_games_row_);
+    lv_label_set_text(settings_games_label_, "Games");
+    lv_obj_set_style_text_font(settings_games_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_games_label_, LV_ALIGN_LEFT_MID, 0, 0);
+
+    settings_games_value_ = lv_label_create(settings_games_row_);
+    lv_label_set_text(settings_games_value_, "Tetris");
+    lv_obj_set_style_text_font(settings_games_value_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_games_value_, LV_ALIGN_RIGHT_MID, 0, 0);
+
     settings_status_ = lv_label_create(settings_panel_);
     lv_label_set_text(settings_status_, "Up/Down choose a row.");
     lv_label_set_long_mode(settings_status_, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(settings_status_, 132);
     lv_obj_set_style_text_font(settings_status_, &lv_font_montserrat_10, 0);
-    lv_obj_align(settings_status_, LV_ALIGN_TOP_LEFT, 0, 115);
+    lv_obj_align(settings_status_, LV_ALIGN_TOP_LEFT, 0, 124);
 
     settings_close_ = lv_button_create(settings_panel_);
     lv_obj_set_size(settings_close_, 56, 18);
@@ -1589,6 +1611,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
                       "A / S / D  Mute / Vol -/+\n"
                       "Z / C      Change view\n"
                       "J          Search stations\n"
+                      "G / Fn+U   Tetris game\n"
                       "Tab/Menu   Settings\n"
                       "H          This help\n"
                       "Saver      Settings > Saver");
@@ -1935,6 +1958,10 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
         lv_obj_align(rows_[i].name, LV_ALIGN_LEFT_MID, 36, 0);
     }
 
+    if (!tetris_.create(root_, kHeaderHeight, [this]() { closeTetris(); })) {
+        return false;
+    }
+
     syncSettingsVisibility();
     syncSearchVisibility();
     syncDeleteConfirmVisibility();
@@ -1955,6 +1982,9 @@ void OtrDeviceScreen::destroy()
         lv_obj_delete(root_);
     }
     root_ = nullptr;
+    tetris_.destroy();
+    game_active_ = false;
+    game_return_to_settings_ = false;
     header_ = nullptr;
     title_ = nullptr;
     state_ = nullptr;
@@ -1973,6 +2003,9 @@ void OtrDeviceScreen::destroy()
     settings_url_row_ = nullptr;
     settings_search_row_ = nullptr;
     settings_qr_row_ = nullptr;
+    settings_games_row_ = nullptr;
+    settings_games_label_ = nullptr;
+    settings_games_value_ = nullptr;
     settings_view_value_ = nullptr;
     settings_theme_value_ = nullptr;
     settings_screensaver_value_ = nullptr;
@@ -2115,6 +2148,8 @@ void OtrDeviceScreen::destroy()
     custom_url_editing_ = false;
     screensaver_mode_ = ScreensaverMode::Scope;
     screensaver_active_ = false;
+    game_active_ = false;
+    game_return_to_settings_ = false;
     custom_url_draft_.clear();
     view_mode_ = ViewMode::List;
     theme_ = ThemePreset::Console;
@@ -2229,6 +2264,75 @@ void OtrDeviceScreen::cycleView(int delta)
     applyTheme();
 }
 
+void OtrDeviceScreen::openTetris()
+{
+    if (game_active_ || !tetris_.panel()) {
+        return;
+    }
+    game_return_to_settings_ = settings_visible_ && !searchVisible() && !qr_overlay_visible_;
+    if (help_visible_) {
+        help_visible_ = false;
+        syncHelpVisibility();
+    }
+    if (qr_overlay_visible_) {
+        closeQrOverlay();
+    }
+    if (delete_confirm_visible_) {
+        closeDeleteConfirm();
+    }
+    if (searchVisible()) {
+        closeSearch(false);
+    }
+    if (settings_visible_) {
+        showSettings(false);
+    }
+    if (screensaver_active_) {
+        screensaver_active_ = false;
+        syncScreensaverState();
+    }
+    game_active_ = true;
+    noteActivity();
+    tetris_.open();
+    lv_obj_move_foreground(tetris_.panel());
+    syncAudioReactor();
+    syncViewVisibility();
+    syncSettingsVisibility();
+    syncSettingsLabels();
+    syncSettingsFocus();
+    applyTheme();
+}
+
+void OtrDeviceScreen::closeTetris()
+{
+    if (!game_active_) {
+        return;
+    }
+    game_active_ = false;
+    tetris_.close();
+    const bool return_to_settings = game_return_to_settings_;
+    game_return_to_settings_ = false;
+    noteActivity();
+    syncAudioReactor();
+    if (return_to_settings) {
+        showSettings(true);
+    } else {
+        syncViewVisibility();
+        syncSettingsVisibility();
+    }
+    applyTheme();
+}
+
+void OtrDeviceScreen::handleTetrisKey(std::uint32_t key, bool pressed)
+{
+    if (!game_active_) {
+        return;
+    }
+    if (pressed) {
+        noteActivity();
+    }
+    tetris_.handleKey(key, pressed);
+}
+
 void OtrDeviceScreen::cycleTheme()
 {
     switch (theme_) {
@@ -2289,7 +2393,7 @@ bool OtrDeviceScreen::handleSettingsKey(std::uint32_t key, PlaybackModel& playba
 
     auto moveFocus = [this](int delta) {
         int index = static_cast<int>(settings_focus_);
-        const int count = 8;
+        const int count = 9;
         index = (index + delta + count) % count;
         settings_focus_ = static_cast<SettingsItem>(index);
     };
@@ -2343,6 +2447,11 @@ bool OtrDeviceScreen::handleSettingsKey(std::uint32_t key, PlaybackModel& playba
                     openQrOverlay();
                 }
                 return true;
+            case SettingsItem::Games:
+                if (key == device_key::Enter) {
+                    openTetris();
+                }
+                return true;
             case SettingsItem::Back:
                 showSettings(false);
                 return true;
@@ -2357,7 +2466,7 @@ void OtrDeviceScreen::syncSettingsVisibility()
     if (!settings_panel_) {
         return;
     }
-    if (settings_visible_ && !searchVisible() && !qr_overlay_visible_) {
+    if (settings_visible_ && !searchVisible() && !qr_overlay_visible_ && !game_active_) {
         lv_obj_clear_flag(settings_panel_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(settings_panel_);
         lv_obj_align(settings_panel_, LV_ALIGN_CENTER, 0, 0);
@@ -2368,14 +2477,14 @@ void OtrDeviceScreen::syncSettingsVisibility()
 
 void OtrDeviceScreen::syncViewVisibility()
 {
-    // While the screensaver is active it owns the screen; keep every view
-    // hidden (and never raise them above the screensaver panel).
-    const bool saver_active = screensaver_active_;
-    const bool list_view = !saver_active && view_mode_ == ViewMode::List;
-    const bool radio_view = !saver_active && view_mode_ == ViewMode::Radio;
-    const bool now_view = !saver_active && view_mode_ == ViewMode::NowPlaying;
-    const bool win_view = !saver_active && view_mode_ == ViewMode::Winamp;
-    const bool deck_view = !saver_active && view_mode_ == ViewMode::Deck;
+    // While the screensaver or the Tetris game owns the screen keep every
+    // view hidden (and never raise views above them).
+    const bool hide_for_overlay = screensaver_active_ || game_active_;
+    const bool list_view = !hide_for_overlay && view_mode_ == ViewMode::List;
+    const bool radio_view = !hide_for_overlay && view_mode_ == ViewMode::Radio;
+    const bool now_view = !hide_for_overlay && view_mode_ == ViewMode::NowPlaying;
+    const bool win_view = !hide_for_overlay && view_mode_ == ViewMode::Winamp;
+    const bool deck_view = !hide_for_overlay && view_mode_ == ViewMode::Deck;
 
     if (station_) {
         lv_obj_add_flag(station_, LV_OBJ_FLAG_HIDDEN);
@@ -2505,6 +2614,9 @@ void OtrDeviceScreen::syncSettingsLabels()
                 case SettingsItem::QrCodes:
                     status = "QR Codes selected. Enter opens.";
                     break;
+                case SettingsItem::Games:
+                    status = "Games selected. Enter launches Tetris.";
+                    break;
                 case SettingsItem::Back:
                     status = "Back selected. Enter closes settings.";
                     break;
@@ -2539,6 +2651,7 @@ void OtrDeviceScreen::syncSettingsFocus()
     styleRow(settings_url_row_, settings_focus_ == SettingsItem::Url || custom_url_editing_);
     styleRow(settings_search_row_, settings_focus_ == SettingsItem::Search);
     styleRow(settings_qr_row_, settings_focus_ == SettingsItem::QrCodes);
+    styleRow(settings_games_row_, settings_focus_ == SettingsItem::Games);
 
     if (settings_close_) {
         const bool selected = settings_focus_ == SettingsItem::Back;
@@ -2580,8 +2693,9 @@ void OtrDeviceScreen::syncScreensaverState()
 
 void OtrDeviceScreen::syncAudioReactor()
 {
-    const bool need = screensaver_active_ || view_mode_ == ViewMode::NowPlaying ||
-                      view_mode_ == ViewMode::Winamp || view_mode_ == ViewMode::Deck;
+    const bool need = !game_active_ &&
+                      (screensaver_active_ || view_mode_ == ViewMode::NowPlaying ||
+                       view_mode_ == ViewMode::Winamp || view_mode_ == ViewMode::Deck);
     if (need) {
         audio_reactor_.start();
     } else {
@@ -3294,6 +3408,15 @@ void OtrDeviceScreen::applyTheme()
     if (settings_qr_value_) {
         lv_obj_set_style_text_color(settings_qr_value_, colorFromHex(theme.text), 0);
     }
+    if (settings_games_row_) {
+        lv_obj_set_style_border_color(settings_games_row_, colorFromHex(theme.panel_border), 0);
+    }
+    if (settings_games_value_) {
+        lv_obj_set_style_text_color(settings_games_value_, colorFromHex(theme.text), 0);
+    }
+    if (settings_games_label_) {
+        lv_obj_set_style_text_color(settings_games_label_, colorFromHex(theme.text), 0);
+    }
     if (settings_view_value_) {
         lv_obj_set_style_text_color(settings_view_value_, colorFromHex(theme.text), 0);
     }
@@ -3641,7 +3764,7 @@ void OtrDeviceScreen::renderDeck(const PlaybackModel& playback)
     if (view_mode_ != ViewMode::Deck || !deck_panel_) {
         return;
     }
-    if (screensaver_active_) {
+    if (screensaver_active_ || game_active_) {
         return;
     }
 
@@ -3792,7 +3915,7 @@ void OtrDeviceScreen::renderWinamp(const PlaybackModel& playback)
     if (view_mode_ != ViewMode::Winamp || !win_panel_) {
         return;
     }
-    if (screensaver_active_) {
+    if (screensaver_active_ || game_active_) {
         return;
     }
 
@@ -3933,7 +4056,7 @@ void OtrDeviceScreen::renderNowPlaying(const PlaybackModel& playback)
     if (view_mode_ != ViewMode::NowPlaying || !now_panel_) {
         return;
     }
-    if (screensaver_active_) {
+    if (screensaver_active_ || game_active_) {
         return;
     }
 
@@ -4089,7 +4212,7 @@ void OtrDeviceScreen::renderRadioView(const PlaybackModel& playback)
     if (view_mode_ != ViewMode::Radio || !radio_canvas_ || radio_buffer_.empty()) {
         return;
     }
-    if (screensaver_active_ || settings_visible_ || searchVisible() || deleteConfirmVisible()) {
+    if (screensaver_active_ || game_active_ || settings_visible_ || searchVisible() || deleteConfirmVisible()) {
         return;
     }
 
@@ -4145,8 +4268,9 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     pollSearch(playback);
 
     const auto now = std::chrono::steady_clock::now();
-    if (screensaver_mode_ != ScreensaverMode::Off && !screensaver_active_ && !settings_visible_ &&
-        !searchVisible() && !deleteConfirmVisible() && !qrOverlayVisible() && !help_visible_) {
+    if (screensaver_mode_ != ScreensaverMode::Off && !screensaver_active_ && !game_active_ &&
+        !settings_visible_ && !searchVisible() && !deleteConfirmVisible() &&
+        !qrOverlayVisible() && !help_visible_) {
         const auto timeout = timeoutDuration(screensaver_timeout_);
         if (timeout.count() > 0 && last_activity_.time_since_epoch().count() > 0 &&
             now - last_activity_ >= timeout) {
@@ -4172,7 +4296,7 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     }
 
     const std::string station_name = stations.empty() ? std::string("No stations") : playback.selectedStation().name;
-    const bool list_view = view_mode_ == ViewMode::List && !screensaver_active_;
+    const bool list_view = view_mode_ == ViewMode::List && !screensaver_active_ && !game_active_;
 
     lv_label_set_text(state_, stateLabel(snapshot.state));
     lv_label_set_text(station_, station_name.c_str());
@@ -4263,6 +4387,12 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     renderWinamp(playback);
     renderDeck(playback);
     syncBatteryState(battery);
+    if (game_active_) {
+        lv_label_set_text(state_, "TETRIS");
+        if (tetris_.panel()) {
+            lv_obj_move_foreground(tetris_.panel());
+        }
+    }
 }
 
 }  // namespace otr

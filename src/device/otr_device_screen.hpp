@@ -2,6 +2,7 @@
 
 #include "audio/audio_reactor.hpp"
 #include "device/fractal_screensaver.hpp"
+#include "device/otr_tetris_game.hpp"
 #include "device/tetriminos_screensaver.hpp"
 #include "models/battery_model.hpp"
 #include "models/playback_model.hpp"
@@ -50,6 +51,7 @@ public:
         Url,
         Search,
         QrCodes,
+        Games,
         Back,
     };
 
@@ -87,6 +89,7 @@ public:
     bool qrOverlayVisible() const noexcept { return qr_overlay_visible_; }
     bool helpVisible() const noexcept { return help_visible_; }
     bool screensaverActive() const noexcept { return screensaver_active_; }
+    bool gameActive() const noexcept { return game_active_; }
     void noteActivity();
     void toggleScreensaver();
     void setScreensaverEnabled(bool enabled);
@@ -96,6 +99,9 @@ public:
     void showSettings(bool visible);
     void cycleView(int delta = 1);
     void cycleTheme();
+    void openTetris();
+    void closeTetris();
+    void handleTetrisKey(std::uint32_t key, bool pressed);
     bool handleSettingsKey(std::uint32_t key, PlaybackModel& playback);
     bool handleSearchKey(std::uint32_t key, PlaybackModel& playback);
     void openQuickSearch();
@@ -160,6 +166,9 @@ private:
     lv_obj_t* settings_url_editor_ = nullptr;
     lv_obj_t* settings_search_value_ = nullptr;
     lv_obj_t* settings_qr_value_ = nullptr;
+    lv_obj_t* settings_games_row_ = nullptr;
+    lv_obj_t* settings_games_label_ = nullptr;
+    lv_obj_t* settings_games_value_ = nullptr;
     lv_obj_t* settings_status_ = nullptr;
     lv_obj_t* settings_close_ = nullptr;
     lv_obj_t* settings_button_label_ = nullptr;
@@ -287,6 +296,9 @@ private:
     bool help_visible_ = false;
     ScreensaverMode screensaver_mode_ = ScreensaverMode::Scope;
     bool screensaver_active_ = false;
+    bool game_active_ = false;
+    bool game_return_to_settings_ = false;
+    OtrTetrisGame tetris_;
     std::string custom_url_draft_;
     ViewMode view_mode_ = ViewMode::List;
     ThemePreset theme_ = ThemePreset::Console;

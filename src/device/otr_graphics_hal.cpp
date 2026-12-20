@@ -143,6 +143,8 @@ void OtrGraphicsHal::shutdown()
     }
     input_path_.clear();
     shift_pressed_ = false;
+    active_key_code_ = 0;
+    active_mapped_key_ = 0;
 
     if (keyboard_) {
         lv_indev_delete(keyboard_);
@@ -232,6 +234,7 @@ std::uint32_t OtrGraphicsHal::mapLinuxKey(std::uint16_t code, bool shift_pressed
         case KEY_ESC: return device_key::Escape;
         case KEY_BACKSPACE: return device_key::Backspace;
         case KEY_TAB: return device_key::Menu;
+        case KEY_BRIGHTNESSDOWN: return device_key::Games;
         case KEY_SPACE: return ' ';
         case KEY_1: return shift_pressed ? '!' : '1';
         case KEY_2: return shift_pressed ? '@' : '2';
@@ -365,11 +368,24 @@ void OtrGraphicsHal::pollDeviceInput()
                 shift_pressed_ = ev.value != 0;
                 continue;
             }
+            if (ev.value == 2) {
+                continue;
+            }
             if (ev.value == 0) {
+                if (active_key_code_ != 0 && ev.code == active_key_code_) {
+                    const std::uint32_t mapped = active_mapped_key_;
+                    active_key_code_ = 0;
+                    active_mapped_key_ = 0;
+                    if (mapped != 0) {
+                        key_callback_(mapped, false);
+                    }
+                }
                 continue;
             }
             const std::uint32_t mapped = mapLinuxKey(ev.code, shift_pressed_);
             if (mapped != 0) {
+                active_key_code_ = ev.code;
+                active_mapped_key_ = mapped;
                 key_callback_(mapped, true);
             }
             continue;
@@ -388,6 +404,8 @@ void OtrGraphicsHal::pollDeviceInput()
         input_fd_ = -1;
         input_path_.clear();
         shift_pressed_ = false;
+        active_key_code_ = 0;
+        active_mapped_key_ = 0;
         return;
     }
 }
