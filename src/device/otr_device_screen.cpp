@@ -2368,11 +2368,14 @@ void OtrDeviceScreen::syncSettingsVisibility()
 
 void OtrDeviceScreen::syncViewVisibility()
 {
-    const bool list_view = view_mode_ == ViewMode::List;
-    const bool radio_view = view_mode_ == ViewMode::Radio;
-    const bool now_view = view_mode_ == ViewMode::NowPlaying;
-    const bool win_view = view_mode_ == ViewMode::Winamp;
-    const bool deck_view = view_mode_ == ViewMode::Deck;
+    // While the screensaver is active it owns the screen; keep every view
+    // hidden (and never raise them above the screensaver panel).
+    const bool saver_active = screensaver_active_;
+    const bool list_view = !saver_active && view_mode_ == ViewMode::List;
+    const bool radio_view = !saver_active && view_mode_ == ViewMode::Radio;
+    const bool now_view = !saver_active && view_mode_ == ViewMode::NowPlaying;
+    const bool win_view = !saver_active && view_mode_ == ViewMode::Winamp;
+    const bool deck_view = !saver_active && view_mode_ == ViewMode::Deck;
 
     if (station_) {
         lv_obj_add_flag(station_, LV_OBJ_FLAG_HIDDEN);
@@ -3638,6 +3641,9 @@ void OtrDeviceScreen::renderDeck(const PlaybackModel& playback)
     if (view_mode_ != ViewMode::Deck || !deck_panel_) {
         return;
     }
+    if (screensaver_active_) {
+        return;
+    }
 
     const PlaybackSnapshot snapshot = playback.snapshot();
     const std::vector<Station> stations = playback.stations();
@@ -3786,6 +3792,9 @@ void OtrDeviceScreen::renderWinamp(const PlaybackModel& playback)
     if (view_mode_ != ViewMode::Winamp || !win_panel_) {
         return;
     }
+    if (screensaver_active_) {
+        return;
+    }
 
     const PlaybackSnapshot snapshot = playback.snapshot();
     const std::vector<Station> stations = playback.stations();
@@ -3922,6 +3931,9 @@ void OtrDeviceScreen::renderWinamp(const PlaybackModel& playback)
 void OtrDeviceScreen::renderNowPlaying(const PlaybackModel& playback)
 {
     if (view_mode_ != ViewMode::NowPlaying || !now_panel_) {
+        return;
+    }
+    if (screensaver_active_) {
         return;
     }
 
@@ -4160,7 +4172,7 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     }
 
     const std::string station_name = stations.empty() ? std::string("No stations") : playback.selectedStation().name;
-    const bool list_view = view_mode_ == ViewMode::List;
+    const bool list_view = view_mode_ == ViewMode::List && !screensaver_active_;
 
     lv_label_set_text(state_, stateLabel(snapshot.state));
     lv_label_set_text(station_, station_name.c_str());
