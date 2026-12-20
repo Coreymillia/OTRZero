@@ -8,11 +8,15 @@ It is now a working AppLaunch foreground app with:
 
 - on-device station list
 - a shortwave-cabinet Radio view with dial, needle, speaker grille, tuning knob, signal meter, and indicator lamp
+- a modern Now Playing card view with station initials, metadata, favorite marker, volume bar, and an audio-reactive spectrum strip
+- a Winamp-style view with LCD marquee, LED spectrum, transport icons, and volume bar
+- a Deck (cassette) view with spinning reels whose tape pack follows station position, label strip, transport icons, and counter
 - Radio Browser station search with OTR tag and general search modes
 - persistent favorites, custom URLs, and user station deletion
 - play / stop / next / previous controls
 - volume up / down with visible feedback
-- full-screen text-free screensavers: Scope, Rain, Orbit, Pulse, CRT, Tetriminos, Plasma, Fractal
+- full-screen text-free screensavers: Scope, Rain, Orbit, Pulse, CRT, Tetriminos, Plasma, Fractal, Spectrum, VU, S-Meter, Waterfall
+- audio-reactive screensavers driven by the device audio output monitor (Scope waveform, Rain, Orbit, Pulse, Spectrum, VU, S-Meter, Waterfall)
 - screensaver timeout settings and a manual screen-blank hotkey
 - AppLaunch packaging for normal launcher use alongside other apps
 
@@ -47,8 +51,11 @@ These images were captured from the current v1.1.0 device build.
 
 ### Main screen
 
-- `F / X / Z / C` — up / down / left / right on-device navigation
+- `F / X` — previous / next station
+- `Z / C` — cycle views (List, Radio, ...)
 - `Tab` or `Menu` — open settings
+- `j` — station search (same Radio Browser search as Settings → Search)
+- `H` — toggle the key sheet / help overlay
 - `8` — toggle screensaver
 - `Enter` — play / stop current station depending on state
 - `Esc` — stop playback, or quit when already stopped
@@ -70,9 +77,9 @@ These images were captured from the current v1.1.0 device build.
 
 Settings currently include:
 
-- View: List or Radio
+- View: List, Radio, Now Playing, Winamp, or Deck (Z/C cycles views on the main screen)
 - Theme: Console, Classic, Amber, Forest, Indigo, or Rose
-- Screensaver: Off, Scope, Rain, Orbit, Pulse, CRT, Tetriminos, Plasma, Fractal
+- Screensaver: Off, Scope, Rain, Orbit, Pulse, CRT, Tetriminos, Plasma, Fractal, Spectrum, VU, S-Meter, Waterfall
 - Timeout: 15s, 30s, 1m, 5m, off
 - URL: enter and persist a custom direct stream URL
 - Search: search Radio Browser with optional OTR tag preset

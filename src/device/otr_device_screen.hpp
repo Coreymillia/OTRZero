@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio/audio_reactor.hpp"
 #include "device/fractal_screensaver.hpp"
 #include "device/tetriminos_screensaver.hpp"
 #include "models/battery_model.hpp"
@@ -27,6 +28,9 @@ public:
     enum class ViewMode {
         List,
         Radio,
+        NowPlaying,
+        Winamp,
+        Deck,
     };
 
     enum class ThemePreset {
@@ -59,6 +63,10 @@ public:
         Tetriminos,
         Plasma,
         Fractal,
+        Spectrum,
+        Vu,
+        SMeter,
+        Waterfall,
     };
 
     enum class ScreensaverTimeout {
@@ -77,6 +85,7 @@ public:
     bool searchVisible() const noexcept { return search_mode_ != SearchMode::Closed; }
     bool deleteConfirmVisible() const noexcept { return delete_confirm_visible_; }
     bool qrOverlayVisible() const noexcept { return qr_overlay_visible_; }
+    bool helpVisible() const noexcept { return help_visible_; }
     bool screensaverActive() const noexcept { return screensaver_active_; }
     void noteActivity();
     void toggleScreensaver();
@@ -85,10 +94,13 @@ public:
     void cycleScreensaverTimeout();
     void toggleSettings();
     void showSettings(bool visible);
-    void cycleView();
+    void cycleView(int delta = 1);
     void cycleTheme();
     bool handleSettingsKey(std::uint32_t key, PlaybackModel& playback);
     bool handleSearchKey(std::uint32_t key, PlaybackModel& playback);
+    void openQuickSearch();
+    void toggleHelp();
+    bool handleHelpKey(std::uint32_t key);
     void requestDelete(const PlaybackModel& playback);
     bool handleDeleteConfirmKey(std::uint32_t key, PlaybackModel& playback);
     void handleQrOverlayKey(std::uint32_t key);
@@ -164,6 +176,44 @@ private:
     lv_obj_t* radio_meta_ = nullptr;
     lv_obj_t* radio_frequency_ = nullptr;
     lv_obj_t* radio_hint_ = nullptr;
+    lv_obj_t* now_panel_ = nullptr;
+    lv_obj_t* now_avatar_ = nullptr;
+    lv_obj_t* now_avatar_label_ = nullptr;
+    lv_obj_t* now_title_ = nullptr;
+    lv_obj_t* now_state_ = nullptr;
+    lv_obj_t* now_meta_ = nullptr;
+    lv_obj_t* now_fav_ = nullptr;
+    lv_obj_t* now_volume_label_ = nullptr;
+    lv_obj_t* now_volume_bar_ = nullptr;
+    lv_obj_t* now_hint_ = nullptr;
+    lv_obj_t* win_panel_ = nullptr;
+    lv_obj_t* win_lcd_ = nullptr;
+    lv_obj_t* win_clip_ = nullptr;
+    lv_obj_t* win_marquee_ = nullptr;
+    lv_obj_t* win_state_ = nullptr;
+    lv_obj_t* win_meta_ = nullptr;
+    lv_obj_t* win_spectrum_ = nullptr;
+    lv_obj_t* win_prev_ = nullptr;
+    lv_obj_t* win_play_ = nullptr;
+    lv_obj_t* win_stop_ = nullptr;
+    lv_obj_t* win_next_ = nullptr;
+    lv_obj_t* win_volume_label_ = nullptr;
+    lv_obj_t* win_volume_bar_ = nullptr;
+    lv_obj_t* win_volume_value_ = nullptr;
+    lv_obj_t* win_hint_ = nullptr;
+    lv_obj_t* deck_panel_ = nullptr;
+    lv_obj_t* deck_shell_ = nullptr;
+    lv_obj_t* deck_label_strip_ = nullptr;
+    lv_obj_t* deck_title_ = nullptr;
+    lv_obj_t* deck_counter_ = nullptr;
+    lv_obj_t* deck_state_ = nullptr;
+    lv_obj_t* deck_window_ = nullptr;
+    lv_obj_t* deck_prev_ = nullptr;
+    lv_obj_t* deck_play_ = nullptr;
+    lv_obj_t* deck_stop_ = nullptr;
+    lv_obj_t* deck_next_ = nullptr;
+    lv_obj_t* deck_hint_ = nullptr;
+    lv_obj_t* now_spectrum_ = nullptr;
     lv_obj_t* screensaver_panel_ = nullptr;
     lv_obj_t* screensaver_canvas_ = nullptr;
     lv_obj_t* search_panel_ = nullptr;
@@ -183,6 +233,11 @@ private:
     lv_obj_t* delete_title_ = nullptr;
     lv_obj_t* delete_station_ = nullptr;
     lv_obj_t* delete_hint_ = nullptr;
+    lv_obj_t* help_overlay_ = nullptr;
+    lv_obj_t* help_title_ = nullptr;
+    lv_obj_t* help_hint_ = nullptr;
+    lv_obj_t* help_left_ = nullptr;
+    lv_obj_t* help_right_ = nullptr;
     lv_obj_t* qr_overlay_ = nullptr;
     lv_obj_t* qr_title_ = nullptr;
     lv_obj_t* qr_hint_ = nullptr;
@@ -192,7 +247,17 @@ private:
     std::chrono::steady_clock::time_point screensaver_last_frame_{};
     TetriminosScreensaver tetriminos_screensaver_;
     FractalScreensaver fractal_screensaver_;
+    AudioReactor audio_reactor_;
+    std::array<float, kAudioBandCount> spectrum_peak_hold_{};
     std::vector<std::uint16_t> radio_buffer_;
+    std::vector<std::uint16_t> now_spectrum_buffer_;
+    std::vector<std::uint16_t> win_spectrum_buffer_;
+    std::chrono::steady_clock::time_point win_spectrum_last_frame_{};
+    std::chrono::steady_clock::time_point win_marquee_start_{};
+    std::vector<std::uint16_t> deck_window_buffer_;
+    std::chrono::steady_clock::time_point deck_last_frame_{};
+    std::chrono::steady_clock::time_point deck_start_{};
+    std::chrono::steady_clock::time_point now_spectrum_last_frame_{};
     std::chrono::steady_clock::time_point radio_last_frame_{};
     bool radio_has_rendered_ = false;
     ThemePreset radio_last_theme_ = ThemePreset::Console;
@@ -208,6 +273,7 @@ private:
     SearchMode search_mode_ = SearchMode::Closed;
     SearchFocus search_focus_ = SearchFocus::Query;
     bool search_use_otr_preset_ = true;
+    bool search_from_settings_ = true;
     bool search_loading_ = false;
     std::string search_query_;
     std::string search_status_text_;
@@ -218,6 +284,7 @@ private:
     std::string delete_target_key_;
     std::string delete_target_name_;
     bool qr_overlay_visible_ = false;
+    bool help_visible_ = false;
     ScreensaverMode screensaver_mode_ = ScreensaverMode::Scope;
     bool screensaver_active_ = false;
     std::string custom_url_draft_;
@@ -246,16 +313,21 @@ private:
     void syncSearchVisibility();
     void syncSearchLabels();
     void syncSearchFocus();
-    void openSearch();
+    void openSearch(bool from_settings);
     void closeSearch(bool return_to_settings);
     void submitSearch();
     void pollSearch(const PlaybackModel& playback);
     void renderSearch();
     void renderRadioView(const PlaybackModel& playback);
+    void renderNowPlaying(const PlaybackModel& playback);
+    void renderWinamp(const PlaybackModel& playback);
+    void renderDeck(const PlaybackModel& playback);
+    void syncAudioReactor();
     void syncDeleteConfirmVisibility();
     void syncDeleteConfirmLabels();
     void closeDeleteConfirm();
     void syncQrOverlayVisibility();
+    void syncHelpVisibility();
     void openQrOverlay();
     void closeQrOverlay();
     void applyTheme();

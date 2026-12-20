@@ -9,7 +9,7 @@
 #define LV_HOR_RES_MAX            320
 #define LV_VER_RES_MAX            170
 
-#define LV_MEM_SIZE               (64U * 1024U)
+#define LV_MEM_SIZE               (256U * 1024U)
 
 #define LV_USE_STDLIB_MALLOC      LV_STDLIB_BUILTIN
 #define LV_USE_STDLIB_STRING      LV_STDLIB_BUILTIN

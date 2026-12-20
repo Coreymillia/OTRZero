@@ -8,8 +8,10 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <optional>
 #include <string>
 #include <utility>
@@ -193,7 +195,8 @@ void fillScreen(std::uint16_t* pixels, std::uint16_t color)
     std::fill(pixels, pixels + kScreenWidth * kScreenHeight, color);
 }
 
-void drawScreensaverScope(std::uint16_t* pixels, const ThemeColors& theme, float seconds)
+void drawScreensaverScope(std::uint16_t* pixels, const ThemeColors& theme, float seconds,
+                          const AudioSpectrum& audio)
 {
     const ScreenRgb bg = rgbFromHex(theme.background);
     const ScreenRgb accent = rgbFromHex(theme.accent);
@@ -211,6 +214,33 @@ void drawScreensaverScope(std::uint16_t* pixels, const ThemeColors& theme, float
     drawLine(pixels, 0, kScreenHeight / 2, kScreenWidth - 1, kScreenHeight / 2,
              scaledColor565(subdued, 0.45f));
 
+    const bool live = audio.active && audio.level > 0.02f;
+    if (live) {
+        const std::uint16_t main_color = toRgb565(accent);
+        const std::uint16_t glow_color = scaledColor565(accent, 0.30f);
+        const float half = static_cast<float>(kScreenHeight) * 0.5f;
+        const float amplitude = static_cast<float>(kScreenHeight) * 0.42f;
+        int prev_y = kScreenHeight / 2;
+        for (int x = 0; x < kScreenWidth; ++x) {
+            const float t = static_cast<float>(x) / static_cast<float>(kScreenWidth - 1);
+            const float ft = t * static_cast<float>(kAudioWaveformPoints - 1);
+            const std::size_t i0 = static_cast<std::size_t>(ft);
+            const std::size_t i1 = std::min(i0 + 1, kAudioWaveformPoints - 1);
+            const float frac = ft - static_cast<float>(i0);
+            const float sample = audio.waveform[i0] * (1.0f - frac) + audio.waveform[i1] * frac;
+            const int y = std::clamp(static_cast<int>(std::lround(half - sample * amplitude)), 1, kScreenHeight - 2);
+            if (x > 0) {
+                drawLine(pixels, x - 1, prev_y, x, y, main_color);
+                drawLine(pixels, x - 1, prev_y - 1, x, y - 1, glow_color);
+                drawLine(pixels, x - 1, prev_y + 1, x, y + 1, glow_color);
+            } else {
+                putPixel(pixels, x, y, main_color);
+                putPixel(pixels, x, y - 1, glow_color);
+                putPixel(pixels, x, y + 1, glow_color);
+            }
+            prev_y = y;
+        }
+    } else {
     struct WaveLayer {
         float amplitude;
         float cycles;
@@ -252,6 +282,7 @@ void drawScreensaverScope(std::uint16_t* pixels, const ThemeColors& theme, float
             prev_y = y;
         }
     }
+    }
 
     const int sweep_x = static_cast<int>(std::fmod(seconds * 78.0f, static_cast<float>(kScreenWidth)));
     drawLine(pixels, sweep_x, 0, sweep_x, kScreenHeight - 1, scaledColor565(accent, 0.18f));
@@ -260,13 +291,16 @@ void drawScreensaverScope(std::uint16_t* pixels, const ThemeColors& theme, float
     }
 }
 
-void drawScreensaverRain(std::uint16_t* pixels, const ThemeColors& theme, float seconds)
+void drawScreensaverRain(std::uint16_t* pixels, const ThemeColors& theme, float seconds,
+                         const AudioSpectrum& audio)
 {
     const ScreenRgb bg = rgbFromHex(theme.background);
     const ScreenRgb accent = rgbFromHex(theme.accent);
     const ScreenRgb text = rgbFromHex(theme.text);
     fillScreen(pixels, toRgb565(bg));
 
+    const float boost = audio.active ? audio.level : 0.0f;
+    const float speed_scale = 1.0f + boost * 1.4f;
     constexpr int kColumns = 32;
     for (int column = 0; column < kColumns; ++column) {
         const float h1 = hash01(column * 13 + 1);
@@ -277,7 +311,7 @@ void drawScreensaverRain(std::uint16_t* pixels, const ThemeColors& theme, float 
         const float speed = 22.0f + h2 * 52.0f;
         const float trail_length = 12.0f + h1 * 32.0f;
         const float range = static_cast<float>(kScreenHeight) + trail_length;
-        const float head_y = std::fmod(seconds * speed + h3 * range, range) - trail_length;
+        const float head_y = std::fmod(seconds * speed * speed_scale + h3 * range, range) - trail_length;
         const int trail_pixels = static_cast<int>(trail_length);
 
         for (int step = 0; step < trail_pixels; ++step) {
@@ -303,7 +337,8 @@ void drawScreensaverRain(std::uint16_t* pixels, const ThemeColors& theme, float 
     }
 }
 
-void drawScreensaverOrbit(std::uint16_t* pixels, const ThemeColors& theme, float seconds)
+void drawScreensaverOrbit(std::uint16_t* pixels, const ThemeColors& theme, float seconds,
+                          const AudioSpectrum& audio)
 {
     const ScreenRgb bg = rgbFromHex(theme.background);
     const ScreenRgb accent = rgbFromHex(theme.accent);
@@ -311,6 +346,8 @@ void drawScreensaverOrbit(std::uint16_t* pixels, const ThemeColors& theme, float
     const ScreenRgb subdued = rgbFromHex(theme.subdued);
     fillScreen(pixels, toRgb565(bg));
 
+    const float boost = audio.active ? audio.level : 0.0f;
+    const float speed_scale = 1.0f + boost * 0.9f;
     const int cx = kScreenWidth / 2;
     const int cy = kScreenHeight / 2;
     const std::uint16_t ring_color = scaledColor565(subdued, 0.30f);
@@ -334,7 +371,7 @@ void drawScreensaverOrbit(std::uint16_t* pixels, const ThemeColors& theme, float
         const float ry = 12.0f + h2 * 68.0f;
         const float direction = (i % 2 == 0) ? 1.0f : -1.0f;
         const float speed = direction * (0.35f + h3 * 0.9f);
-        const float angle = seconds * speed + h2 * 6.2831853f;
+        const float angle = seconds * speed * speed_scale + h2 * 6.2831853f;
         const ScreenRgb base = (i % 4 == 0) ? text : accent;
 
         for (int trail = 0; trail < 9; ++trail) {
@@ -353,11 +390,13 @@ void drawScreensaverOrbit(std::uint16_t* pixels, const ThemeColors& theme, float
         }
     }
 
-    const int pulse = 4 + static_cast<int>(2.0f * (0.5f + 0.5f * std::sin(seconds * 2.2f)));
+    const int pulse = 4 + static_cast<int>(2.0f * (0.5f + 0.5f * std::sin(seconds * 2.2f))) +
+                      static_cast<int>(boost * 6.0f);
     drawFilledRect(pixels, cx - pulse / 2, cy - pulse / 2, pulse, pulse, scaledColor565(text, 0.8f));
 }
 
-void drawScreensaverPulse(std::uint16_t* pixels, const ThemeColors& theme, float seconds)
+void drawScreensaverPulse(std::uint16_t* pixels, const ThemeColors& theme, float seconds,
+                          const AudioSpectrum& audio)
 {
     const ScreenRgb bg = rgbFromHex(theme.background);
     const ScreenRgb accent = rgbFromHex(theme.accent);
@@ -365,6 +404,8 @@ void drawScreensaverPulse(std::uint16_t* pixels, const ThemeColors& theme, float
     const ScreenRgb subdued = rgbFromHex(theme.subdued);
     fillScreen(pixels, toRgb565(bg));
 
+    const float boost = audio.active ? audio.level : 0.0f;
+    const float speed_scale = 1.0f + boost * 0.9f;
     const std::uint16_t grid_color = scaledColor565(subdued, 0.14f);
     for (int y = 34; y < kScreenHeight; y += 34) {
         drawLine(pixels, 0, y, kScreenWidth - 1, y, grid_color);
@@ -377,8 +418,8 @@ void drawScreensaverPulse(std::uint16_t* pixels, const ThemeColors& theme, float
         const float h1 = hash01(i * 31 + 201);
         const float h2 = hash01(i * 31 + 202);
         const float h3 = hash01(i * 31 + 203);
-        const float speed_x = 35.0f + h1 * 45.0f;
-        const float speed_y = 28.0f + h2 * 42.0f;
+        const float speed_x = (35.0f + h1 * 45.0f) * speed_scale;
+        const float speed_y = (28.0f + h2 * 42.0f) * speed_scale;
         const float offset_x = h3;
         const float offset_y = hash01(i * 31 + 204);
         const ScreenRgb base = (i % 3 == 0) ? text : accent;
@@ -391,7 +432,7 @@ void drawScreensaverPulse(std::uint16_t* pixels, const ThemeColors& theme, float
             const int y = 4 + static_cast<int>(y_norm * static_cast<float>(kScreenHeight - 8));
             const float fade = 1.0f - static_cast<float>(trail) / 13.0f;
             const std::uint16_t color = scaledColor565(base, 0.10f + fade * fade * 0.9f);
-            const int size = trail == 0 ? 4 : (trail < 3 ? 3 : 2);
+            const int size = (trail == 0 ? 4 : (trail < 3 ? 3 : 2)) + static_cast<int>(boost * 2.5f);
             drawFilledRect(pixels, x - size / 2, y - size / 2, size, size, color);
         }
     }
@@ -448,6 +489,282 @@ void drawScreensaverCrt(std::uint16_t* pixels, const ThemeColors& theme, float s
     }
     if (scan_y + 1 < kScreenHeight) {
         drawLine(pixels, 0, scan_y + 1, kScreenWidth - 1, scan_y + 1, scaledColor565(accent, 0.16f));
+    }
+}
+
+ScreenRgb mixRgb(const ScreenRgb& a, const ScreenRgb& b, float t)
+{
+    const float clamped = std::clamp(t, 0.0f, 1.0f);
+    return {
+        static_cast<int>(static_cast<float>(a.r) + (static_cast<float>(b.r) - a.r) * clamped + 0.5f),
+        static_cast<int>(static_cast<float>(a.g) + (static_cast<float>(b.g) - a.g) * clamped + 0.5f),
+        static_cast<int>(static_cast<float>(a.b) + (static_cast<float>(b.b) - a.b) * clamped + 0.5f),
+    };
+}
+
+void drawFilledCircleSS(std::uint16_t* pixels, int cx, int cy, int radius, std::uint16_t color)
+{
+    for (int dy = -radius; dy <= radius; ++dy) {
+        const int span = static_cast<int>(std::sqrt(static_cast<float>(radius * radius - dy * dy)) + 0.5f);
+        drawLine(pixels, cx - span, cy + dy, cx + span, cy + dy, color);
+    }
+}
+
+void drawScreensaverSpectrum(std::uint16_t* pixels,
+                             const ThemeColors& theme,
+                             const AudioSpectrum& audio,
+                             std::array<float, kAudioBandCount>& peak_hold)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    fillScreen(pixels, toRgb565(bg));
+
+    const std::uint16_t grid_color = scaledColor565(subdued, 0.12f);
+    for (int y = 40; y < kScreenHeight - 10; y += 30) {
+        drawLine(pixels, 6, y, kScreenWidth - 7, y, grid_color);
+    }
+    drawLine(pixels, 6, kScreenHeight - 8, kScreenWidth - 7, kScreenHeight - 8,
+             scaledColor565(subdued, 0.35f));
+
+    constexpr int kBarCount = static_cast<int>(kAudioBandCount);
+    constexpr int kBarWidth = 14;
+    constexpr int kBarGap = 4;
+    const int total_width = kBarCount * kBarWidth + (kBarCount - 1) * kBarGap;
+    const int start_x = (kScreenWidth - total_width) / 2;
+    const int baseline = kScreenHeight - 8;
+    constexpr int kSegmentHeight = 4;
+    constexpr int kSegmentPitch = 6;
+    constexpr int kMaxHeight = 132;
+    constexpr int kSegmentCount = kMaxHeight / kSegmentPitch;
+
+    for (int i = 0; i < kBarCount; ++i) {
+        const float value = std::clamp(audio.bands[static_cast<std::size_t>(i)], 0.0f, 1.0f);
+        float peak = peak_hold[static_cast<std::size_t>(i)];
+        peak = std::max(value, peak - 0.0045f);
+        peak_hold[static_cast<std::size_t>(i)] = peak;
+
+        const int x = start_x + i * (kBarWidth + kBarGap);
+        const int lit = std::clamp(static_cast<int>(std::lround(value * static_cast<float>(kSegmentCount))),
+                                   0, kSegmentCount);
+
+        for (int s = 0; s < kSegmentCount; ++s) {
+            const int y = baseline - (s + 1) * kSegmentPitch;
+            const bool on = s < lit;
+            ScreenRgb color;
+            if (on) {
+                const float t = static_cast<float>(s) / static_cast<float>(kSegmentCount - 1);
+                if (t < 0.70f) {
+                    color = mixRgb(scaleRgb(accent, 0.72f), accent, t / 0.70f);
+                } else {
+                    color = mixRgb(accent, text, (t - 0.70f) / 0.30f);
+                }
+            } else {
+                color = scaleRgb(accent, 0.10f);
+            }
+            drawFilledRect(pixels, x, y, kBarWidth, kSegmentHeight, toRgb565(color));
+        }
+
+        if (peak > 0.02f) {
+            const int peak_y = static_cast<int>(std::lround(
+                static_cast<float>(baseline) - peak * static_cast<float>(kMaxHeight))) - 2;
+            drawFilledRect(pixels, x, std::clamp(peak_y, 1, kScreenHeight - 3), kBarWidth, 2,
+                           toRgb565(text));
+        }
+    }
+}
+
+void drawVuMeter(std::uint16_t* pixels,
+                 int panel_x, int panel_y, int panel_w, int panel_h,
+                 int cx, int cy, int radius,
+                 float level, float peak,
+                 const ScreenRgb& face, const ScreenRgb& border, const ScreenRgb& tick,
+                 const ScreenRgb& needle, const ScreenRgb& hub)
+{
+    drawFilledRect(pixels, panel_x, panel_y, panel_w, panel_h, toRgb565(scaleRgb(face, 0.72f)));
+    const std::uint16_t border_c = scaledColor565(border, 0.95f);
+    drawLine(pixels, panel_x, panel_y, panel_x + panel_w - 1, panel_y, border_c);
+    drawLine(pixels, panel_x, panel_y + panel_h - 1, panel_x + panel_w - 1, panel_y + panel_h - 1, border_c);
+    drawLine(pixels, panel_x, panel_y, panel_x, panel_y + panel_h - 1, border_c);
+    drawLine(pixels, panel_x + panel_w - 1, panel_y, panel_x + panel_w - 1, panel_y + panel_h - 1, border_c);
+
+    const float deg2rad = 3.14159265f / 180.0f;
+
+    // Scale arc from 135 deg (left) to 45 deg (right).
+    const std::uint16_t arc_color = scaledColor565(tick, 0.55f);
+    int prev_x = 0;
+    int prev_y = 0;
+    for (int i = 0; i <= 90; ++i) {
+        const float a = (135.0f - static_cast<float>(i)) * deg2rad;
+        const int x = cx + static_cast<int>(std::lround(std::cos(a) * static_cast<float>(radius)));
+        const int y = cy - static_cast<int>(std::lround(std::sin(a) * static_cast<float>(radius)));
+        if (i > 0) {
+            drawLine(pixels, prev_x, prev_y, x, y, arc_color);
+        }
+        prev_x = x;
+        prev_y = y;
+    }
+
+    // Ticks every 5 degrees; every third is major.
+    for (int i = 0; i <= 18; ++i) {
+        const float a = (135.0f - static_cast<float>(i) * 5.0f) * deg2rad;
+        const bool major = (i % 3) == 0;
+        const int inner = radius - (major ? 14 : 8);
+        const int x0 = cx + static_cast<int>(std::lround(std::cos(a) * static_cast<float>(radius)));
+        const int y0 = cy - static_cast<int>(std::lround(std::sin(a) * static_cast<float>(radius)));
+        const int x1 = cx + static_cast<int>(std::lround(std::cos(a) * static_cast<float>(inner)));
+        const int y1 = cy - static_cast<int>(std::lround(std::sin(a) * static_cast<float>(inner)));
+        drawLine(pixels, x0, y0, x1, y1, scaledColor565(tick, major ? 0.9f : 0.55f));
+    }
+
+    // Needle.
+    const float lvl = std::clamp(level, 0.0f, 1.0f);
+    const float na = (135.0f - lvl * 90.0f) * deg2rad;
+    const int nx = cx + static_cast<int>(std::lround(std::cos(na) * static_cast<float>(radius - 4)));
+    const int ny = cy - static_cast<int>(std::lround(std::sin(na) * static_cast<float>(radius - 4)));
+    drawLine(pixels, cx, cy, nx, ny, scaledColor565(needle, 0.32f));
+    drawLine(pixels, cx, cy - 1, nx, ny - 1, scaledColor565(needle, 0.65f));
+    drawLine(pixels, cx, cy, nx, ny, scaledColor565(needle, 0.95f));
+    drawLine(pixels, cx, cy + 1, nx, ny + 1, scaledColor565(needle, 0.55f));
+    const int tx = cx - static_cast<int>(std::lround(std::cos(na) * 10.0f));
+    const int ty = cy + static_cast<int>(std::lround(std::sin(na) * 10.0f));
+    drawLine(pixels, cx, cy, tx, ty, scaledColor565(needle, 0.6f));
+
+    // Peak dot.
+    if (peak > 0.02f) {
+        const float pa = (135.0f - std::clamp(peak, 0.0f, 1.0f) * 90.0f) * deg2rad;
+        const int px = cx + static_cast<int>(std::lround(std::cos(pa) * static_cast<float>(radius - 20)));
+        const int py = cy - static_cast<int>(std::lround(std::sin(pa) * static_cast<float>(radius - 20)));
+        drawFilledCircleSS(pixels, px, py, 2, scaledColor565(tick, 0.95f));
+    }
+
+    // Hub.
+    drawFilledCircleSS(pixels, cx, cy, 7, scaledColor565(hub, 0.9f));
+    drawFilledCircleSS(pixels, cx, cy, 3, scaledColor565(tick, 0.9f));
+}
+
+void drawScreensaverVu(std::uint16_t* pixels, const ThemeColors& theme, const AudioSpectrum& audio)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    fillScreen(pixels, toRgb565(bg));
+    const ScreenRgb face = rgbFromHex(theme.dial);
+    const ScreenRgb border = rgbFromHex(theme.panel_border);
+    const ScreenRgb tick = rgbFromHex(theme.text);
+    const ScreenRgb needle = rgbFromHex(theme.bar_indicator);
+    const ScreenRgb hub = rgbFromHex(theme.knob);
+
+    const float left = std::clamp(audio.left, 0.0f, 1.0f);
+    const float right = std::clamp(audio.right, 0.0f, 1.0f);
+    const float peak = std::clamp(audio.peak, 0.0f, 1.0f);
+
+    drawVuMeter(pixels, 4, 34, 154, 130, 81, 152, 105, left, peak, face, border, tick, needle, hub);
+    drawVuMeter(pixels, 162, 34, 154, 130, 239, 152, 105, right, peak, face, border, tick, needle, hub);
+}
+
+void drawScreensaverSMeter(std::uint16_t* pixels,
+                           const ThemeColors& theme,
+                           const AudioSpectrum& audio)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    const ScreenRgb dial = rgbFromHex(theme.dial);
+    const ScreenRgb border = rgbFromHex(theme.panel_border);
+    const ScreenRgb needle = rgbFromHex(theme.bar_indicator);
+    const ScreenRgb hub = rgbFromHex(theme.knob);
+
+    fillScreen(pixels, toRgb565(bg));
+    drawFilledRect(pixels, 4, 4, kScreenWidth - 8, kScreenHeight - 8, toRgb565(scaleRgb(dial, 0.70f)));
+    const std::uint16_t border_c = scaledColor565(border, 0.95f);
+    drawLine(pixels, 4, 4, kScreenWidth - 5, 4, border_c);
+    drawLine(pixels, 4, kScreenHeight - 5, kScreenWidth - 5, kScreenHeight - 5, border_c);
+    drawLine(pixels, 4, 4, 4, kScreenHeight - 5, border_c);
+    drawLine(pixels, kScreenWidth - 5, 4, kScreenWidth - 5, kScreenHeight - 5, border_c);
+
+    const float deg2rad = 3.14159265f / 180.0f;
+    const int cx = kScreenWidth / 2;
+    const int cy = 205;
+    const int radius = 178;
+
+    // Large scale arc from 150 deg to 30 deg.
+    const std::uint16_t arc_color = scaledColor565(subdued, 0.62f);
+    int prev_x = 0;
+    int prev_y = 0;
+    for (int i = 0; i <= 120; ++i) {
+        const float a = (150.0f - static_cast<float>(i)) * deg2rad;
+        const int x = cx + static_cast<int>(std::lround(std::cos(a) * static_cast<float>(radius)));
+        const int y = cy - static_cast<int>(std::lround(std::sin(a) * static_cast<float>(radius)));
+        if (i > 0) {
+            drawLine(pixels, prev_x, prev_y, x, y, arc_color);
+        }
+        prev_x = x;
+        prev_y = y;
+    }
+
+    // Ticks every 4 degrees; every fourth is major.
+    for (int i = 0; i <= 30; ++i) {
+        const float a = (150.0f - static_cast<float>(i) * 4.0f) * deg2rad;
+        const bool major = (i % 4) == 0;
+        const int inner = radius - (major ? 18 : 10);
+        const int x0 = cx + static_cast<int>(std::lround(std::cos(a) * static_cast<float>(radius)));
+        const int y0 = cy - static_cast<int>(std::lround(std::sin(a) * static_cast<float>(radius)));
+        const int x1 = cx + static_cast<int>(std::lround(std::cos(a) * static_cast<float>(inner)));
+        const int y1 = cy - static_cast<int>(std::lround(std::sin(a) * static_cast<float>(inner)));
+        drawLine(pixels, x0, y0, x1, y1, scaledColor565(text, major ? 0.75f : 0.40f));
+    }
+
+    // Needle.
+    const float lvl = std::clamp(audio.level, 0.0f, 1.0f);
+    const float na = (150.0f - lvl * 120.0f) * deg2rad;
+    const int nx = cx + static_cast<int>(std::lround(std::cos(na) * static_cast<float>(radius - 6)));
+    const int ny = cy - static_cast<int>(std::lround(std::sin(na) * static_cast<float>(radius - 6)));
+    drawLine(pixels, cx, cy, nx, ny, scaledColor565(needle, 0.30f));
+    drawLine(pixels, cx, cy - 1, nx, ny - 1, scaledColor565(needle, 0.65f));
+    drawLine(pixels, cx, cy, nx, ny, scaledColor565(needle, 0.95f));
+    drawLine(pixels, cx, cy + 1, nx, ny + 1, scaledColor565(needle, 0.55f));
+
+    // Peak dot on the scale.
+    if (audio.peak > 0.02f) {
+        const float pa = (150.0f - std::clamp(audio.peak, 0.0f, 1.0f) * 120.0f) * deg2rad;
+        const int px = cx + static_cast<int>(std::lround(std::cos(pa) * static_cast<float>(radius - 24)));
+        const int py = cy - static_cast<int>(std::lround(std::sin(pa) * static_cast<float>(radius - 24)));
+        drawFilledCircleSS(pixels, px, py, 2, scaledColor565(text, 0.95f));
+    }
+
+    // Hub (partially off-screen at the bottom, like a large panel meter).
+    drawFilledCircleSS(pixels, cx, cy, 9, scaledColor565(hub, 0.9f));
+    drawFilledCircleSS(pixels, cx, cy, 4, scaledColor565(text, 0.9f));
+}
+
+void drawScreensaverWaterfall(std::uint16_t* pixels,
+                              const ThemeColors& theme,
+                              const AudioSpectrum& audio)
+{
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+
+    std::memmove(pixels + kScreenWidth, pixels,
+                 static_cast<std::size_t>(kScreenWidth) * (kScreenHeight - 1) * sizeof(std::uint16_t));
+
+    for (int x = 0; x < kScreenWidth; ++x) {
+        const float t = static_cast<float>(x) / static_cast<float>(kScreenWidth - 1) *
+                        static_cast<float>(kAudioBandCount - 1);
+        const std::size_t i0 = std::min(static_cast<std::size_t>(t), kAudioBandCount - 1);
+        const std::size_t i1 = std::min(i0 + 1, kAudioBandCount - 1);
+        const float frac = t - static_cast<float>(i0);
+        const float v = std::clamp(audio.bands[i0] * (1.0f - frac) + audio.bands[i1] * frac, 0.0f, 1.0f);
+        ScreenRgb color;
+        if (v < 0.35f) {
+            color = mixRgb(bg, scaleRgb(subdued, 0.9f), v / 0.35f);
+        } else if (v < 0.75f) {
+            color = mixRgb(scaleRgb(subdued, 0.9f), accent, (v - 0.35f) / 0.40f);
+        } else {
+            color = mixRgb(accent, text, (v - 0.75f) / 0.25f);
+        }
+        pixels[x] = toRgb565(color);
     }
 }
 
@@ -718,6 +1035,9 @@ const char* OtrDeviceScreen::viewName(ViewMode view)
     switch (view) {
         case ViewMode::List: return "List";
         case ViewMode::Radio: return "Radio";
+        case ViewMode::NowPlaying: return "Now Playing";
+        case ViewMode::Winamp: return "Winamp";
+        case ViewMode::Deck: return "Deck";
     }
     return "Unknown";
 }
@@ -739,6 +1059,10 @@ const char* OtrDeviceScreen::screensaverModeName(ScreensaverMode mode)
         case ScreensaverMode::Tetriminos: return "Tetriminos";
         case ScreensaverMode::Plasma: return "Plasma";
         case ScreensaverMode::Fractal: return "Fractal";
+        case ScreensaverMode::Spectrum: return "Spectrum";
+        case ScreensaverMode::Vu: return "VU";
+        case ScreensaverMode::SMeter: return "S-Meter";
+        case ScreensaverMode::Waterfall: return "Waterfall";
     }
     return "Scope";
 }
@@ -1233,6 +1557,44 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
         qr_labels_[i] = label;
     }
 
+    help_overlay_ = lv_obj_create(root_);
+    lv_obj_remove_style_all(help_overlay_);
+    lv_obj_set_size(help_overlay_, kScreenWidth, kScreenHeight);
+    lv_obj_clear_flag(help_overlay_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(help_overlay_, LV_OBJ_FLAG_HIDDEN);
+
+    help_title_ = lv_label_create(help_overlay_);
+    lv_label_set_text(help_title_, "Help");
+    lv_obj_set_style_text_font(help_title_, &lv_font_montserrat_12, 0);
+    lv_obj_align(help_title_, LV_ALIGN_TOP_LEFT, 8, 4);
+
+    help_hint_ = lv_label_create(help_overlay_);
+    lv_label_set_text(help_hint_, "H / ESC: Close");
+    lv_obj_set_style_text_font(help_hint_, &lv_font_montserrat_10, 0);
+    lv_obj_align(help_hint_, LV_ALIGN_TOP_RIGHT, -8, 5);
+
+    help_left_ = lv_label_create(help_overlay_);
+    lv_label_set_text(help_left_,
+                      "F / X      Select station\n"
+                      "Enter/Q    Play / Stop\n"
+                      "Space      Play / Pause\n"
+                      "W / E      Prev / Next\n"
+                      "Esc        Stop / Exit\n"
+                      "Bksp       Delete (stop)");
+    lv_obj_set_style_text_font(help_left_, &lv_font_montserrat_10, 0);
+    lv_obj_align(help_left_, LV_ALIGN_TOP_LEFT, 10, 26);
+
+    help_right_ = lv_label_create(help_overlay_);
+    lv_label_set_text(help_right_,
+                      "A / S / D  Mute / Vol -/+\n"
+                      "Z / C      Change view\n"
+                      "J          Search stations\n"
+                      "Tab/Menu   Settings\n"
+                      "H          This help\n"
+                      "Saver      Settings > Saver");
+    lv_obj_set_style_text_font(help_right_, &lv_font_montserrat_10, 0);
+    lv_obj_align(help_right_, LV_ALIGN_TOP_LEFT, 168, 26);
+
     station_ = lv_label_create(root_);
     lv_label_set_text(station_, "1940s Radio");
     lv_obj_set_style_text_font(station_, &lv_font_montserrat_14, 0);
@@ -1272,9 +1634,240 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_align(radio_meta_, LV_ALIGN_TOP_LEFT, 14, 101);
 
     radio_hint_ = lv_label_create(radio_panel_);
-    lv_label_set_text(radio_hint_, "F/X tune  Enter play  Tab menu");
+    lv_label_set_text(radio_hint_, "F/X tune  Z/C view  Enter play");
     lv_obj_set_style_text_font(radio_hint_, &lv_font_montserrat_10, 0);
     lv_obj_align(radio_hint_, LV_ALIGN_TOP_LEFT, 14, 121);
+
+    now_panel_ = lv_obj_create(root_);
+    lv_obj_remove_style_all(now_panel_);
+    lv_obj_set_size(now_panel_, kScreenWidth, kScreenHeight - kHeaderHeight);
+    lv_obj_set_pos(now_panel_, 0, kHeaderHeight);
+    lv_obj_clear_flag(now_panel_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(now_panel_, LV_OBJ_FLAG_HIDDEN);
+
+    now_avatar_ = lv_obj_create(now_panel_);
+    lv_obj_remove_style_all(now_avatar_);
+    lv_obj_set_size(now_avatar_, 68, 68);
+    lv_obj_set_pos(now_avatar_, 10, 12);
+    lv_obj_set_style_radius(now_avatar_, 12, 0);
+    lv_obj_set_style_border_width(now_avatar_, 1, 0);
+    lv_obj_clear_flag(now_avatar_, LV_OBJ_FLAG_SCROLLABLE);
+
+    now_avatar_label_ = lv_label_create(now_avatar_);
+    lv_label_set_text(now_avatar_label_, "OTR");
+    lv_obj_set_style_text_font(now_avatar_label_, &lv_font_montserrat_16, 0);
+    lv_obj_center(now_avatar_label_);
+
+    now_title_ = lv_label_create(now_panel_);
+    lv_label_set_text(now_title_, "1940s Radio");
+    lv_label_set_long_mode(now_title_, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(now_title_, 222);
+    lv_obj_set_style_text_font(now_title_, &lv_font_montserrat_16, 0);
+    lv_obj_align(now_title_, LV_ALIGN_TOP_LEFT, 90, 8);
+
+    now_state_ = lv_label_create(now_panel_);
+    lv_label_set_text(now_state_, "STOPPED");
+    lv_obj_set_style_text_font(now_state_, &lv_font_montserrat_10, 0);
+    lv_obj_align(now_state_, LV_ALIGN_TOP_LEFT, 90, 30);
+
+    now_meta_ = lv_label_create(now_panel_);
+    lv_label_set_text(now_meta_, "");
+    lv_label_set_long_mode(now_meta_, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(now_meta_, 222);
+    lv_obj_set_style_text_font(now_meta_, &lv_font_montserrat_10, 0);
+    lv_obj_align(now_meta_, LV_ALIGN_TOP_LEFT, 90, 44);
+
+    now_fav_ = lv_label_create(now_panel_);
+    lv_label_set_text(now_fav_, "");
+    lv_obj_set_style_text_font(now_fav_, &lv_font_montserrat_10, 0);
+    lv_obj_align(now_fav_, LV_ALIGN_TOP_LEFT, 90, 58);
+
+    now_spectrum_buffer_.resize(300 * 30);
+    now_spectrum_ = lv_canvas_create(now_panel_);
+    lv_obj_remove_style_all(now_spectrum_);
+    lv_obj_set_size(now_spectrum_, 300, 30);
+    lv_obj_set_pos(now_spectrum_, 10, 90);
+    lv_obj_clear_flag(now_spectrum_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_canvas_set_buffer(now_spectrum_, now_spectrum_buffer_.data(), 300, 30, LV_COLOR_FORMAT_RGB565);
+
+    now_volume_label_ = lv_label_create(now_panel_);
+    lv_label_set_text(now_volume_label_, "Vol 50%");
+    lv_obj_set_style_text_font(now_volume_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(now_volume_label_, LV_ALIGN_TOP_LEFT, 10, 126);
+
+    now_volume_bar_ = lv_bar_create(now_panel_);
+    lv_obj_set_size(now_volume_bar_, 160, 8);
+    lv_bar_set_range(now_volume_bar_, 0, 100);
+    lv_bar_set_value(now_volume_bar_, 50, LV_ANIM_OFF);
+    lv_obj_align(now_volume_bar_, LV_ALIGN_TOP_LEFT, 70, 128);
+
+    now_hint_ = lv_label_create(now_panel_);
+    lv_label_set_text(now_hint_, "Z/C view");
+    lv_obj_set_style_text_font(now_hint_, &lv_font_montserrat_10, 0);
+    lv_obj_align(now_hint_, LV_ALIGN_TOP_RIGHT, -10, 125);
+
+    win_panel_ = lv_obj_create(root_);
+    lv_obj_remove_style_all(win_panel_);
+    lv_obj_set_size(win_panel_, kScreenWidth, kScreenHeight - kHeaderHeight);
+    lv_obj_set_pos(win_panel_, 0, kHeaderHeight);
+    lv_obj_clear_flag(win_panel_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(win_panel_, LV_OBJ_FLAG_HIDDEN);
+
+    win_lcd_ = lv_obj_create(win_panel_);
+    lv_obj_remove_style_all(win_lcd_);
+    lv_obj_set_size(win_lcd_, 304, 64);
+    lv_obj_set_pos(win_lcd_, 8, 4);
+    lv_obj_set_style_radius(win_lcd_, 4, 0);
+    lv_obj_set_style_border_width(win_lcd_, 1, 0);
+    lv_obj_set_style_pad_all(win_lcd_, 0, 0);
+    lv_obj_clear_flag(win_lcd_, LV_OBJ_FLAG_SCROLLABLE);
+
+    win_clip_ = lv_obj_create(win_lcd_);
+    lv_obj_remove_style_all(win_clip_);
+    lv_obj_set_size(win_clip_, 186, 18);
+    lv_obj_set_pos(win_clip_, 6, 4);
+    lv_obj_clear_flag(win_clip_, LV_OBJ_FLAG_SCROLLABLE);
+
+    win_marquee_ = lv_label_create(win_clip_);
+    lv_label_set_text(win_marquee_, "1940s Radio");
+    lv_label_set_long_mode(win_marquee_, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(win_marquee_, LV_SIZE_CONTENT);
+    lv_obj_set_style_text_font(win_marquee_, &lv_font_montserrat_14, 0);
+    lv_obj_set_pos(win_marquee_, 0, 0);
+
+    win_state_ = lv_label_create(win_lcd_);
+    lv_label_set_text(win_state_, "STOPPED");
+    lv_obj_set_style_text_font(win_state_, &lv_font_montserrat_10, 0);
+    lv_obj_align(win_state_, LV_ALIGN_TOP_RIGHT, -8, 5);
+
+    win_meta_ = lv_label_create(win_lcd_);
+    lv_label_set_text(win_meta_, "");
+    lv_label_set_long_mode(win_meta_, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(win_meta_, 190);
+    lv_obj_set_style_text_font(win_meta_, &lv_font_montserrat_10, 0);
+    lv_obj_align(win_meta_, LV_ALIGN_TOP_LEFT, 6, 24);
+
+    win_spectrum_buffer_.resize(288 * 22);
+    win_spectrum_ = lv_canvas_create(win_lcd_);
+    lv_obj_remove_style_all(win_spectrum_);
+    lv_obj_set_size(win_spectrum_, 288, 22);
+    lv_obj_set_pos(win_spectrum_, 8, 38);
+    lv_obj_clear_flag(win_spectrum_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_canvas_set_buffer(win_spectrum_, win_spectrum_buffer_.data(), 288, 22, LV_COLOR_FORMAT_RGB565);
+
+    win_prev_ = lv_label_create(win_panel_);
+    lv_label_set_text(win_prev_, LV_SYMBOL_PREV);
+    lv_obj_set_style_text_font(win_prev_, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(win_prev_, 104, 76);
+
+    win_play_ = lv_label_create(win_panel_);
+    lv_label_set_text(win_play_, LV_SYMBOL_PLAY);
+    lv_obj_set_style_text_font(win_play_, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(win_play_, 134, 76);
+
+    win_stop_ = lv_label_create(win_panel_);
+    lv_label_set_text(win_stop_, LV_SYMBOL_STOP);
+    lv_obj_set_style_text_font(win_stop_, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(win_stop_, 164, 76);
+
+    win_next_ = lv_label_create(win_panel_);
+    lv_label_set_text(win_next_, LV_SYMBOL_NEXT);
+    lv_obj_set_style_text_font(win_next_, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(win_next_, 194, 76);
+
+    win_volume_label_ = lv_label_create(win_panel_);
+    lv_label_set_text(win_volume_label_, "VOL");
+    lv_obj_set_style_text_font(win_volume_label_, &lv_font_montserrat_10, 0);
+    lv_obj_set_pos(win_volume_label_, 10, 102);
+
+    win_volume_bar_ = lv_bar_create(win_panel_);
+    lv_obj_set_size(win_volume_bar_, 190, 8);
+    lv_bar_set_range(win_volume_bar_, 0, 100);
+    lv_bar_set_value(win_volume_bar_, 50, LV_ANIM_OFF);
+    lv_obj_set_pos(win_volume_bar_, 44, 105);
+
+    win_volume_value_ = lv_label_create(win_panel_);
+    lv_label_set_text(win_volume_value_, "50%");
+    lv_obj_set_style_text_font(win_volume_value_, &lv_font_montserrat_10, 0);
+    lv_obj_align(win_volume_value_, LV_ALIGN_TOP_RIGHT, -10, 102);
+
+    win_hint_ = lv_label_create(win_panel_);
+    lv_label_set_text(win_hint_, "j search   H help   Z/C next view");
+    lv_obj_set_style_text_font(win_hint_, &lv_font_montserrat_10, 0);
+    lv_obj_align(win_hint_, LV_ALIGN_BOTTOM_MID, 0, -2);
+
+    deck_panel_ = lv_obj_create(root_);
+    lv_obj_remove_style_all(deck_panel_);
+    lv_obj_set_size(deck_panel_, kScreenWidth, kScreenHeight - kHeaderHeight);
+    lv_obj_set_pos(deck_panel_, 0, kHeaderHeight);
+    lv_obj_clear_flag(deck_panel_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(deck_panel_, LV_OBJ_FLAG_HIDDEN);
+
+    deck_shell_ = lv_obj_create(deck_panel_);
+    lv_obj_remove_style_all(deck_shell_);
+    lv_obj_set_size(deck_shell_, 304, 100);
+    lv_obj_set_pos(deck_shell_, 8, 4);
+    lv_obj_set_style_radius(deck_shell_, 7, 0);
+    lv_obj_set_style_border_width(deck_shell_, 1, 0);
+    lv_obj_clear_flag(deck_shell_, LV_OBJ_FLAG_SCROLLABLE);
+
+    deck_label_strip_ = lv_obj_create(deck_panel_);
+    lv_obj_remove_style_all(deck_label_strip_);
+    lv_obj_set_size(deck_label_strip_, 292, 20);
+    lv_obj_set_pos(deck_label_strip_, 14, 10);
+    lv_obj_set_style_radius(deck_label_strip_, 4, 0);
+    lv_obj_set_style_border_width(deck_label_strip_, 1, 0);
+    lv_obj_clear_flag(deck_label_strip_, LV_OBJ_FLAG_SCROLLABLE);
+
+    deck_title_ = lv_label_create(deck_panel_);
+    lv_label_set_text(deck_title_, "1940s Radio");
+    lv_label_set_long_mode(deck_title_, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(deck_title_, 168);
+    lv_obj_set_style_text_font(deck_title_, &lv_font_montserrat_12, 0);
+    lv_obj_set_pos(deck_title_, 22, 13);
+
+    deck_counter_ = lv_label_create(deck_panel_);
+    lv_label_set_text(deck_counter_, "1/18");
+    lv_obj_set_style_text_font(deck_counter_, &lv_font_montserrat_10, 0);
+    lv_obj_set_pos(deck_counter_, 194, 15);
+
+    deck_state_ = lv_label_create(deck_panel_);
+    lv_label_set_text(deck_state_, "STOPPED");
+    lv_obj_set_style_text_font(deck_state_, &lv_font_montserrat_10, 0);
+    lv_obj_align(deck_state_, LV_ALIGN_TOP_RIGHT, -22, 15);
+
+    deck_window_buffer_.resize(272 * 44);
+    deck_window_ = lv_canvas_create(deck_panel_);
+    lv_obj_remove_style_all(deck_window_);
+    lv_obj_set_size(deck_window_, 272, 44);
+    lv_obj_set_pos(deck_window_, 24, 36);
+    lv_obj_clear_flag(deck_window_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_canvas_set_buffer(deck_window_, deck_window_buffer_.data(), 272, 44, LV_COLOR_FORMAT_RGB565);
+
+    deck_prev_ = lv_label_create(deck_panel_);
+    lv_label_set_text(deck_prev_, LV_SYMBOL_PREV);
+    lv_obj_set_style_text_font(deck_prev_, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(deck_prev_, 104, 108);
+
+    deck_play_ = lv_label_create(deck_panel_);
+    lv_label_set_text(deck_play_, LV_SYMBOL_PLAY);
+    lv_obj_set_style_text_font(deck_play_, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(deck_play_, 134, 108);
+
+    deck_stop_ = lv_label_create(deck_panel_);
+    lv_label_set_text(deck_stop_, LV_SYMBOL_STOP);
+    lv_obj_set_style_text_font(deck_stop_, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(deck_stop_, 164, 108);
+
+    deck_next_ = lv_label_create(deck_panel_);
+    lv_label_set_text(deck_next_, LV_SYMBOL_NEXT);
+    lv_obj_set_style_text_font(deck_next_, &lv_font_montserrat_16, 0);
+    lv_obj_set_pos(deck_next_, 194, 108);
+
+    deck_hint_ = lv_label_create(deck_panel_);
+    lv_label_set_text(deck_hint_, "j search   H help   Z/C next view");
+    lv_obj_set_style_text_font(deck_hint_, &lv_font_montserrat_10, 0);
+    lv_obj_align(deck_hint_, LV_ALIGN_BOTTOM_MID, 0, -2);
 
     screensaver_panel_ = lv_obj_create(root_);
     lv_obj_remove_style_all(screensaver_panel_);
@@ -1297,7 +1890,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_align(message_, LV_ALIGN_TOP_LEFT, 8, 143);
 
     footer_ = lv_label_create(root_);
-    lv_label_set_text(footer_, "Tab menu | Bksp delete");
+    lv_label_set_text(footer_, "Tab | j search | H help | Z/C view | Bksp del");
     lv_obj_set_style_text_font(footer_, &lv_font_montserrat_10, 0);
     lv_obj_align(footer_, LV_ALIGN_BOTTOM_LEFT, 8, -1);
 
@@ -1346,6 +1939,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     syncSearchVisibility();
     syncDeleteConfirmVisibility();
     syncQrOverlayVisibility();
+    syncHelpVisibility();
     syncViewVisibility();
     syncSettingsLabels();
     syncSearchLabels();
@@ -1410,6 +2004,54 @@ void OtrDeviceScreen::destroy()
     radio_meta_ = nullptr;
     radio_frequency_ = nullptr;
     radio_hint_ = nullptr;
+    now_panel_ = nullptr;
+    now_avatar_ = nullptr;
+    now_avatar_label_ = nullptr;
+    now_title_ = nullptr;
+    now_state_ = nullptr;
+    now_meta_ = nullptr;
+    now_fav_ = nullptr;
+    now_volume_label_ = nullptr;
+    now_volume_bar_ = nullptr;
+    now_hint_ = nullptr;
+    win_panel_ = nullptr;
+    win_lcd_ = nullptr;
+    win_clip_ = nullptr;
+    win_marquee_ = nullptr;
+    win_state_ = nullptr;
+    win_meta_ = nullptr;
+    win_spectrum_ = nullptr;
+    win_prev_ = nullptr;
+    win_play_ = nullptr;
+    win_stop_ = nullptr;
+    win_next_ = nullptr;
+    win_volume_label_ = nullptr;
+    win_volume_bar_ = nullptr;
+    win_volume_value_ = nullptr;
+    win_hint_ = nullptr;
+    deck_panel_ = nullptr;
+    deck_shell_ = nullptr;
+    deck_label_strip_ = nullptr;
+    deck_title_ = nullptr;
+    deck_counter_ = nullptr;
+    deck_state_ = nullptr;
+    deck_window_ = nullptr;
+    deck_prev_ = nullptr;
+    deck_play_ = nullptr;
+    deck_stop_ = nullptr;
+    deck_next_ = nullptr;
+    deck_hint_ = nullptr;
+    deck_window_buffer_.clear();
+    deck_window_buffer_.shrink_to_fit();
+    deck_last_frame_ = {};
+    deck_start_ = {};
+    win_spectrum_buffer_.clear();
+    win_spectrum_buffer_.shrink_to_fit();
+    win_spectrum_last_frame_ = {};
+    now_spectrum_ = nullptr;
+    now_spectrum_buffer_.clear();
+    now_spectrum_buffer_.shrink_to_fit();
+    now_spectrum_last_frame_ = {};
     radio_buffer_.clear();
     radio_buffer_.shrink_to_fit();
     radio_last_frame_ = {};
@@ -1420,6 +2062,7 @@ void OtrDeviceScreen::destroy()
     radio_last_state_ = PlaybackState::Stopped;
     radio_last_volume_ = -1;
     radio_last_muted_ = false;
+    audio_reactor_.stop();
     screensaver_panel_ = nullptr;
     screensaver_canvas_ = nullptr;
     screensaver_buffer_.clear();
@@ -1442,6 +2085,11 @@ void OtrDeviceScreen::destroy()
     delete_title_ = nullptr;
     delete_station_ = nullptr;
     delete_hint_ = nullptr;
+    help_overlay_ = nullptr;
+    help_title_ = nullptr;
+    help_hint_ = nullptr;
+    help_left_ = nullptr;
+    help_right_ = nullptr;
     qr_overlay_ = nullptr;
     qr_title_ = nullptr;
     qr_hint_ = nullptr;
@@ -1460,6 +2108,7 @@ void OtrDeviceScreen::destroy()
     search_selected_ = 0;
     delete_confirm_visible_ = false;
     qr_overlay_visible_ = false;
+    help_visible_ = false;
     delete_target_key_.clear();
     delete_target_name_.clear();
     settings_visible_ = false;
@@ -1510,7 +2159,7 @@ void OtrDeviceScreen::setScreensaverEnabled(bool enabled)
 
 void OtrDeviceScreen::cycleScreensaverMode(int delta)
 {
-    constexpr int kModeCount = 9;
+    constexpr int kModeCount = 13;
     int index = static_cast<int>(screensaver_mode_);
     index = (index + delta + kModeCount) % kModeCount;
     screensaver_mode_ = static_cast<ScreensaverMode>(index);
@@ -1560,11 +2209,20 @@ void OtrDeviceScreen::showSettings(bool visible)
     syncSettingsFocus();
 }
 
-void OtrDeviceScreen::cycleView()
+void OtrDeviceScreen::cycleView(int delta)
 {
-    view_mode_ = (view_mode_ == ViewMode::List) ? ViewMode::Radio : ViewMode::List;
+    constexpr int kViewCount = 5;
+    int index = static_cast<int>(view_mode_);
+    index = (index + delta + kViewCount) % kViewCount;
+    view_mode_ = static_cast<ViewMode>(index);
     radio_last_frame_ = {};
     radio_has_rendered_ = false;
+    now_spectrum_last_frame_ = {};
+    win_spectrum_last_frame_ = {};
+    win_marquee_start_ = std::chrono::steady_clock::now();
+    deck_last_frame_ = {};
+    deck_start_ = std::chrono::steady_clock::now();
+    syncAudioReactor();
     syncViewVisibility();
     syncSettingsLabels();
     syncSettingsFocus();
@@ -1655,7 +2313,7 @@ bool OtrDeviceScreen::handleSettingsKey(std::uint32_t key, PlaybackModel& playba
     if (key == device_key::Left || key == device_key::Right || key == device_key::Enter) {
         switch (settings_focus_) {
             case SettingsItem::View:
-                cycleView();
+                cycleView(key == device_key::Left ? -1 : 1);
                 return true;
             case SettingsItem::Theme:
                 cycleTheme();
@@ -1677,7 +2335,7 @@ bool OtrDeviceScreen::handleSettingsKey(std::uint32_t key, PlaybackModel& playba
                 return true;
             case SettingsItem::Search:
                 if (key == device_key::Enter) {
-                    openSearch();
+                    openSearch(true);
                 }
                 return true;
             case SettingsItem::QrCodes:
@@ -1710,7 +2368,11 @@ void OtrDeviceScreen::syncSettingsVisibility()
 
 void OtrDeviceScreen::syncViewVisibility()
 {
+    const bool list_view = view_mode_ == ViewMode::List;
     const bool radio_view = view_mode_ == ViewMode::Radio;
+    const bool now_view = view_mode_ == ViewMode::NowPlaying;
+    const bool win_view = view_mode_ == ViewMode::Winamp;
+    const bool deck_view = view_mode_ == ViewMode::Deck;
 
     if (station_) {
         lv_obj_add_flag(station_, LV_OBJ_FLAG_HIDDEN);
@@ -1724,19 +2386,38 @@ void OtrDeviceScreen::syncViewVisibility()
         }
     }
 
-    if (message_) {
-        if (radio_view) {
-            lv_obj_add_flag(message_, LV_OBJ_FLAG_HIDDEN);
+    if (now_panel_) {
+        if (now_view) {
+            lv_obj_clear_flag(now_panel_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(now_panel_);
         } else {
-            lv_obj_clear_flag(message_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(now_panel_, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+
+    if (win_panel_) {
+        if (win_view) {
+            lv_obj_clear_flag(win_panel_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(win_panel_);
+        } else {
+            lv_obj_add_flag(win_panel_, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+
+    if (deck_panel_) {
+        if (deck_view) {
+            lv_obj_clear_flag(deck_panel_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_move_foreground(deck_panel_);
+        } else {
+            lv_obj_add_flag(deck_panel_, LV_OBJ_FLAG_HIDDEN);
         }
     }
 
     if (footer_) {
-        if (radio_view) {
-            lv_obj_add_flag(footer_, LV_OBJ_FLAG_HIDDEN);
-        } else {
+        if (list_view) {
             lv_obj_clear_flag(footer_, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(footer_, LV_OBJ_FLAG_HIDDEN);
         }
     }
 
@@ -1772,17 +2453,8 @@ void OtrDeviceScreen::syncViewVisibility()
         }
     }
 
-    for (const auto& row : rows_) {
-        if (!row.container) {
-            continue;
-        }
-        if (radio_view) {
-            lv_obj_add_flag(row.container, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_clear_flag(row.container, LV_OBJ_FLAG_HIDDEN);
-        }
-    }
 }
+
 
 void OtrDeviceScreen::syncSettingsLabels()
 {
@@ -1886,6 +2558,11 @@ void OtrDeviceScreen::syncScreensaverState()
 
     screensaver_last_frame_ = {};
     if (screensaver_active_) {
+        spectrum_peak_hold_ = {};
+        if (!screensaver_buffer_.empty()) {
+            fillScreen(screensaver_buffer_.data(),
+                       toRgb565(rgbFromHex(themeInfo(theme_).colors.background)));
+        }
         tetriminos_screensaver_.reset();
         fractal_screensaver_.reset();
         lv_obj_clear_flag(screensaver_panel_, LV_OBJ_FLAG_HIDDEN);
@@ -1894,6 +2571,18 @@ void OtrDeviceScreen::syncScreensaverState()
         lv_obj_set_style_bg_opa(screensaver_panel_, LV_OPA_COVER, 0);
     } else {
         lv_obj_add_flag(screensaver_panel_, LV_OBJ_FLAG_HIDDEN);
+    }
+    syncAudioReactor();
+}
+
+void OtrDeviceScreen::syncAudioReactor()
+{
+    const bool need = screensaver_active_ || view_mode_ == ViewMode::NowPlaying ||
+                      view_mode_ == ViewMode::Winamp || view_mode_ == ViewMode::Deck;
+    if (need) {
+        audio_reactor_.start();
+    } else {
+        audio_reactor_.stop();
     }
 }
 
@@ -1917,6 +2606,7 @@ void OtrDeviceScreen::updateScreensaverEffect()
         static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count()) /
         1000.0f;
     const ThemeColors theme = themeInfo(theme_).colors;
+    const AudioSpectrum audio = audio_reactor_.snapshot();
     std::uint16_t* pixels = screensaver_buffer_.data();
 
     switch (screensaver_mode_) {
@@ -1924,16 +2614,16 @@ void OtrDeviceScreen::updateScreensaverEffect()
             fillScreen(pixels, 0x0000);
             break;
         case ScreensaverMode::Scope:
-            drawScreensaverScope(pixels, theme, seconds);
+            drawScreensaverScope(pixels, theme, seconds, audio);
             break;
         case ScreensaverMode::Rain:
-            drawScreensaverRain(pixels, theme, seconds);
+            drawScreensaverRain(pixels, theme, seconds, audio);
             break;
         case ScreensaverMode::Orbit:
-            drawScreensaverOrbit(pixels, theme, seconds);
+            drawScreensaverOrbit(pixels, theme, seconds, audio);
             break;
         case ScreensaverMode::Pulse:
-            drawScreensaverPulse(pixels, theme, seconds);
+            drawScreensaverPulse(pixels, theme, seconds, audio);
             break;
         case ScreensaverMode::Crt:
             drawScreensaverCrt(pixels, theme, seconds);
@@ -1948,6 +2638,18 @@ void OtrDeviceScreen::updateScreensaverEffect()
             if (!fractal_screensaver_.render(screensaver_buffer_, seconds)) {
                 return;
             }
+            break;
+        case ScreensaverMode::Spectrum:
+            drawScreensaverSpectrum(pixels, theme, audio, spectrum_peak_hold_);
+            break;
+        case ScreensaverMode::Vu:
+            drawScreensaverVu(pixels, theme, audio);
+            break;
+        case ScreensaverMode::SMeter:
+            drawScreensaverSMeter(pixels, theme, audio);
+            break;
+        case ScreensaverMode::Waterfall:
+            drawScreensaverWaterfall(pixels, theme, audio);
             break;
     }
 
@@ -2039,11 +2741,17 @@ void OtrDeviceScreen::syncCustomUrlEditor()
     }
 }
 
-void OtrDeviceScreen::openSearch()
+void OtrDeviceScreen::openQuickSearch()
+{
+    openSearch(false);
+}
+
+void OtrDeviceScreen::openSearch(bool from_settings)
 {
     search_client_.cancel();
     search_mode_ = SearchMode::Input;
     search_focus_ = SearchFocus::Query;
+    search_from_settings_ = from_settings;
     search_use_otr_preset_ = true;
     search_loading_ = false;
     search_query_.clear();
@@ -2139,6 +2847,15 @@ void OtrDeviceScreen::syncSearchVisibility()
             lv_obj_add_flag(search_results_panel_, LV_OBJ_FLAG_HIDDEN);
         }
     }
+    if (search_filter_row_) {
+        lv_obj_clear_flag(search_filter_row_, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (search_hint_) {
+        lv_obj_align(search_hint_, LV_ALIGN_TOP_LEFT, 0, 62);
+    }
+    if (search_status_) {
+        lv_obj_align(search_status_, LV_ALIGN_TOP_LEFT, 0, 78);
+    }
     syncSettingsVisibility();
 }
 
@@ -2150,6 +2867,9 @@ void OtrDeviceScreen::syncSearchLabels()
     }
     if (search_filter_value_) {
         lv_label_set_text(search_filter_value_, search_use_otr_preset_ ? "OTR tag" : "All stations");
+    }
+    if (search_hint_) {
+        lv_label_set_text(search_hint_, "Up/Down row   Enter search   Esc back");
     }
     if (search_status_) {
         const char* status = search_status_text_.empty()
@@ -2207,7 +2927,7 @@ bool OtrDeviceScreen::handleSearchKey(std::uint32_t key, PlaybackModel& playback
 
     if (search_mode_ == SearchMode::Input) {
         if (key == device_key::Escape || key == device_key::Menu) {
-            closeSearch(true);
+            closeSearch(search_from_settings_);
             return true;
         }
         if (key == device_key::Up || key == device_key::Down) {
@@ -2475,6 +3195,41 @@ void OtrDeviceScreen::syncQrOverlayVisibility()
     }
 }
 
+void OtrDeviceScreen::toggleHelp()
+{
+    help_visible_ = !help_visible_;
+    noteActivity();
+    syncHelpVisibility();
+}
+
+bool OtrDeviceScreen::handleHelpKey(std::uint32_t key)
+{
+    if (!help_visible_) {
+        return false;
+    }
+    if (key == device_key::Escape || key == device_key::Menu || key == device_key::Enter ||
+        key == 'h' || key == 'H') {
+        help_visible_ = false;
+        syncHelpVisibility();
+        return true;
+    }
+    return true;
+}
+
+void OtrDeviceScreen::syncHelpVisibility()
+{
+    if (!help_overlay_) {
+        return;
+    }
+    if (help_visible_) {
+        lv_obj_clear_flag(help_overlay_, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(help_overlay_);
+        lv_obj_align(help_overlay_, LV_ALIGN_TOP_LEFT, 0, 0);
+    } else {
+        lv_obj_add_flag(help_overlay_, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 void OtrDeviceScreen::applyTheme()
 {
     if (!root_) {
@@ -2637,6 +3392,118 @@ void OtrDeviceScreen::applyTheme()
         lv_obj_set_style_bg_opa(radio_panel_, LV_OPA_COVER, 0);
     }
 
+    if (deck_panel_) {
+        lv_obj_set_style_bg_color(deck_panel_, colorFromHex(theme.background), 0);
+        lv_obj_set_style_bg_opa(deck_panel_, LV_OPA_COVER, 0);
+    }
+    if (deck_shell_) {
+        lv_obj_set_style_bg_color(deck_shell_, colorFromHex(theme.dial), 0);
+        lv_obj_set_style_bg_opa(deck_shell_, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(deck_shell_, colorFromHex(theme.panel_border), 0);
+    }
+    if (deck_label_strip_) {
+        lv_obj_set_style_bg_color(deck_label_strip_, colorFromHex(theme.panel), 0);
+        lv_obj_set_style_bg_opa(deck_label_strip_, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(deck_label_strip_, colorFromHex(theme.panel_border), 0);
+    }
+    if (deck_title_) {
+        lv_obj_set_style_text_color(deck_title_, colorFromHex(theme.text), 0);
+    }
+    if (deck_counter_) {
+        lv_obj_set_style_text_color(deck_counter_, colorFromHex(theme.subdued), 0);
+    }
+    if (deck_state_) {
+        lv_obj_set_style_text_color(deck_state_, colorFromHex(theme.accent), 0);
+    }
+    if (deck_prev_) {
+        lv_obj_set_style_text_color(deck_prev_, colorFromHex(theme.text), 0);
+    }
+    if (deck_stop_) {
+        lv_obj_set_style_text_color(deck_stop_, colorFromHex(theme.text), 0);
+    }
+    if (deck_next_) {
+        lv_obj_set_style_text_color(deck_next_, colorFromHex(theme.text), 0);
+    }
+    if (deck_hint_) {
+        lv_obj_set_style_text_color(deck_hint_, colorFromHex(theme.subdued), 0);
+    }
+    if (win_panel_) {
+        lv_obj_set_style_bg_color(win_panel_, colorFromHex(theme.background), 0);
+        lv_obj_set_style_bg_opa(win_panel_, LV_OPA_COVER, 0);
+    }
+    if (win_lcd_) {
+        lv_obj_set_style_bg_color(win_lcd_, colorFromHex(theme.overlay), 0);
+        lv_obj_set_style_bg_opa(win_lcd_, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(win_lcd_, colorFromHex(theme.panel_border), 0);
+    }
+    if (win_marquee_) {
+        lv_obj_set_style_text_color(win_marquee_, colorFromHex(theme.text), 0);
+    }
+    if (win_state_) {
+        lv_obj_set_style_text_color(win_state_, colorFromHex(theme.accent), 0);
+    }
+    if (win_meta_) {
+        lv_obj_set_style_text_color(win_meta_, colorFromHex(theme.subdued), 0);
+    }
+    if (win_prev_) {
+        lv_obj_set_style_text_color(win_prev_, colorFromHex(theme.text), 0);
+    }
+    if (win_stop_) {
+        lv_obj_set_style_text_color(win_stop_, colorFromHex(theme.text), 0);
+    }
+    if (win_next_) {
+        lv_obj_set_style_text_color(win_next_, colorFromHex(theme.text), 0);
+    }
+    if (win_volume_label_) {
+        lv_obj_set_style_text_color(win_volume_label_, colorFromHex(theme.subdued), 0);
+    }
+    if (win_volume_value_) {
+        lv_obj_set_style_text_color(win_volume_value_, colorFromHex(theme.subdued), 0);
+    }
+    if (win_volume_bar_) {
+        lv_obj_set_style_bg_color(win_volume_bar_, colorFromHex(theme.bar_main), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(win_volume_bar_, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(win_volume_bar_, colorFromHex(theme.bar_indicator), LV_PART_INDICATOR);
+    }
+    if (win_hint_) {
+        lv_obj_set_style_text_color(win_hint_, colorFromHex(theme.subdued), 0);
+    }
+    if (now_panel_) {
+        lv_obj_set_style_bg_color(now_panel_, colorFromHex(theme.background), 0);
+        lv_obj_set_style_bg_opa(now_panel_, LV_OPA_COVER, 0);
+    }
+    if (now_avatar_) {
+        lv_obj_set_style_bg_color(now_avatar_, colorFromHex(theme.row_active), 0);
+        lv_obj_set_style_bg_opa(now_avatar_, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(now_avatar_, colorFromHex(theme.accent), 0);
+    }
+    if (now_avatar_label_) {
+        lv_obj_set_style_text_color(now_avatar_label_, colorFromHex(theme.text), 0);
+    }
+    if (now_title_) {
+        lv_obj_set_style_text_color(now_title_, colorFromHex(theme.text), 0);
+    }
+    if (now_state_) {
+        lv_obj_set_style_text_color(now_state_, colorFromHex(theme.accent), 0);
+    }
+    if (now_meta_) {
+        lv_obj_set_style_text_color(now_meta_, colorFromHex(theme.subdued), 0);
+    }
+    if (now_fav_) {
+        lv_obj_set_style_text_color(now_fav_, colorFromHex(theme.accent), 0);
+    }
+    if (now_volume_label_) {
+        lv_obj_set_style_text_color(now_volume_label_, colorFromHex(theme.subdued), 0);
+    }
+    if (now_volume_bar_) {
+        lv_obj_set_style_bg_color(now_volume_bar_, colorFromHex(theme.bar_main), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(now_volume_bar_, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(now_volume_bar_, colorFromHex(theme.bar_indicator), LV_PART_INDICATOR);
+    }
+    if (now_hint_) {
+        lv_obj_set_style_text_color(now_hint_, colorFromHex(theme.subdued), 0);
+    }
+
     for (const auto& row : rows_) {
         if (!row.container) {
             continue;
@@ -2684,6 +3551,22 @@ void OtrDeviceScreen::applyTheme()
     }
     if (search_results_status_) {
         lv_obj_set_style_text_color(search_results_status_, colorFromHex(theme.subdued), 0);
+    }
+    if (help_overlay_) {
+        lv_obj_set_style_bg_color(help_overlay_, colorFromHex(theme.background), 0);
+        lv_obj_set_style_bg_opa(help_overlay_, LV_OPA_COVER, 0);
+    }
+    if (help_title_) {
+        lv_obj_set_style_text_color(help_title_, colorFromHex(theme.text), 0);
+    }
+    if (help_hint_) {
+        lv_obj_set_style_text_color(help_hint_, colorFromHex(theme.subdued), 0);
+    }
+    if (help_left_) {
+        lv_obj_set_style_text_color(help_left_, colorFromHex(theme.text), 0);
+    }
+    if (help_right_) {
+        lv_obj_set_style_text_color(help_right_, colorFromHex(theme.text), 0);
     }
     if (qr_overlay_) {
         lv_obj_set_style_bg_color(qr_overlay_, colorFromHex(theme.background), 0);
@@ -2750,6 +3633,445 @@ void OtrDeviceScreen::settingsCloseEvent(lv_event_t* event)
     }
 }
 
+void OtrDeviceScreen::renderDeck(const PlaybackModel& playback)
+{
+    if (view_mode_ != ViewMode::Deck || !deck_panel_) {
+        return;
+    }
+
+    const PlaybackSnapshot snapshot = playback.snapshot();
+    const std::vector<Station> stations = playback.stations();
+    const std::size_t selected = std::min(snapshot.selected_index, stations.empty() ? 0 : stations.size() - 1);
+    const ThemeColors theme = themeInfo(theme_).colors;
+
+    if (stations.empty()) {
+        if (deck_title_) {
+            lv_label_set_text(deck_title_, "No stations");
+        }
+        if (deck_counter_) {
+            lv_label_set_text(deck_counter_, "");
+        }
+    } else {
+        const Station& station = stations[selected];
+        if (deck_title_) {
+            lv_label_set_text(deck_title_, station.name.c_str());
+        }
+        if (deck_counter_) {
+            char counter[24];
+            std::snprintf(counter, sizeof(counter), "%zu/%zu", selected + 1, stations.size());
+            lv_label_set_text(deck_counter_, counter);
+        }
+    }
+    if (deck_state_) {
+        lv_label_set_text(deck_state_, stateLabel(snapshot.state));
+    }
+
+    const bool playing = snapshot.state == PlaybackState::Playing;
+    if (deck_play_) {
+        lv_label_set_text(deck_play_, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+        lv_obj_set_style_text_color(deck_play_, colorFromHex(playing ? theme.accent : theme.text), 0);
+    }
+
+    if (!deck_window_ || deck_window_buffer_.empty()) {
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (deck_last_frame_.time_since_epoch().count() != 0) {
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - deck_last_frame_).count();
+        if (elapsed < 33) {
+            return;
+        }
+    }
+    deck_last_frame_ = now;
+
+    constexpr int kW = 272;
+    constexpr int kH = 44;
+    const ScreenRgb overlay = rgbFromHex(theme.overlay);
+    const ScreenRgb border = rgbFromHex(theme.panel_border);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb knob = rgbFromHex(theme.knob);
+    const ScreenRgb dial = rgbFromHex(theme.dial);
+
+    auto* buf = deck_window_buffer_.data();
+    auto put = [buf](int x, int y, std::uint16_t color) {
+        if (x >= 0 && x < kW && y >= 0 && y < kH) {
+            buf[y * kW + x] = color;
+        }
+    };
+    auto line = [&](int x0, int y0, int x1, int y1, std::uint16_t color) {
+        const int dx = std::abs(x1 - x0);
+        const int dy = -std::abs(y1 - y0);
+        const int sx = x0 < x1 ? 1 : -1;
+        const int sy = y0 < y1 ? 1 : -1;
+        int err = dx + dy;
+        while (true) {
+            put(x0, y0, color);
+            if (x0 == x1 && y0 == y1) {
+                break;
+            }
+            const int e2 = 2 * err;
+            if (e2 >= dy) {
+                err += dy;
+                x0 += sx;
+            }
+            if (e2 <= dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+    };
+    auto fill_circle = [&](int cx, int cy, int r, std::uint16_t color) {
+        for (int dy = -r; dy <= r; ++dy) {
+            const int span = static_cast<int>(std::sqrt(static_cast<float>(r * r - dy * dy)) + 0.5f);
+            for (int dx = -span; dx <= span; ++dx) {
+                put(cx + dx, cy + dy, color);
+            }
+        }
+    };
+
+    std::fill(deck_window_buffer_.begin(), deck_window_buffer_.end(), toRgb565(overlay));
+
+    // Window border.
+    const std::uint16_t border_c = scaledColor565(border, 0.95f);
+    line(0, 0, kW - 1, 0, border_c);
+    line(0, kH - 1, kW - 1, kH - 1, border_c);
+    line(0, 0, 0, kH - 1, border_c);
+    line(kW - 1, 0, kW - 1, kH - 1, border_c);
+
+    // Tape path at the bottom of the window.
+    line(58, kH - 5, 214, kH - 5, scaledColor565(knob, 0.55f));
+
+    const AudioSpectrum audio = audio_reactor_.snapshot();
+    const float level = audio.active ? audio.level : 0.0f;
+    const float seconds =
+        static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(now - deck_start_).count()) / 1000.0f;
+    const float speed = playing ? (1.6f + level * 2.6f) : 0.0f;
+    const float angle = seconds * speed;
+    const float norm = stations.size() > 1
+                           ? static_cast<float>(selected) / static_cast<float>(stations.size() - 1)
+                           : 0.5f;
+
+    auto draw_reel = [&](int cx, int cy, float pack_radius, float base_angle) {
+        const int pr = static_cast<int>(std::lround(pack_radius));
+        fill_circle(cx, cy, pr, toRgb565(scaleRgb(knob, 0.62f)));
+        fill_circle(cx, cy, pr - 1, toRgb565(scaleRgb(knob, 0.72f)));
+        // Hub
+        fill_circle(cx, cy, 7, toRgb565(dial));
+        fill_circle(cx, cy, 4, toRgb565(scaleRgb(knob, 0.5f)));
+        // Spokes
+        const float pi2 = 6.2831853f;
+        for (int i = 0; i < 5; ++i) {
+            const float a = base_angle + static_cast<float>(i) * (pi2 / 5.0f);
+            const int x0 = cx + static_cast<int>(std::lround(std::cos(a) * 3.0f));
+            const int y0 = cy + static_cast<int>(std::lround(std::sin(a) * 3.0f));
+            const int x1 = cx + static_cast<int>(std::lround(std::cos(a) * (pack_radius - 2.0f)));
+            const int y1 = cy + static_cast<int>(std::lround(std::sin(a) * (pack_radius - 2.0f)));
+            line(x0, y0, x1, y1, scaledColor565(text, 0.85f));
+        }
+        fill_circle(cx, cy, 2, scaledColor565(accent, 0.95f));
+    };
+
+    const int cy = kH / 2;
+    const float left_radius = 16.5f - norm * 4.5f;
+    const float right_radius = 12.0f + norm * 4.5f;
+    draw_reel(68, cy, left_radius, angle);
+    draw_reel(204, cy, right_radius, angle);
+
+    lv_obj_invalidate(deck_window_);
+}
+
+void OtrDeviceScreen::renderWinamp(const PlaybackModel& playback)
+{
+    if (view_mode_ != ViewMode::Winamp || !win_panel_) {
+        return;
+    }
+
+    const PlaybackSnapshot snapshot = playback.snapshot();
+    const std::vector<Station> stations = playback.stations();
+    const std::size_t selected = std::min(snapshot.selected_index, stations.empty() ? 0 : stations.size() - 1);
+    const ThemeColors theme = themeInfo(theme_).colors;
+
+    if (stations.empty()) {
+        if (win_marquee_) {
+            lv_label_set_text(win_marquee_, "No stations");
+        }
+        if (win_state_) {
+            lv_label_set_text(win_state_, stateLabel(snapshot.state));
+        }
+        if (win_meta_) {
+            lv_label_set_text(win_meta_, "");
+        }
+    } else {
+        const Station& station = stations[selected];
+        if (win_marquee_) {
+            lv_label_set_text(win_marquee_, station.name.c_str());
+        }
+        if (win_state_) {
+            lv_label_set_text(win_state_, stateLabel(snapshot.state));
+        }
+        if (win_meta_) {
+            std::string meta;
+            if (station.bitrate > 0) {
+                meta += std::to_string(station.bitrate) + " kbps";
+            }
+            if (!station.codec.empty()) {
+                if (!meta.empty()) {
+                    meta += " • ";
+                }
+                meta += station.codec;
+            }
+            if (!meta.empty()) {
+                meta += " • ";
+            }
+            meta += std::to_string(selected + 1) + "/" + std::to_string(stations.size());
+            lv_label_set_text(win_meta_, meta.c_str());
+        }
+    }
+
+    // Marquee: scroll long station names horizontally inside the clip box.
+    if (win_marquee_ && win_clip_) {
+        const char* text = lv_label_get_text(win_marquee_);
+        const int text_w = lv_text_get_width(text, static_cast<uint32_t>(std::strlen(text)),
+                                             &lv_font_montserrat_14, 0);
+        const int clip_w = lv_obj_get_width(win_clip_);
+        int offset = 0;
+        if (text_w > clip_w) {
+            const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                        std::chrono::steady_clock::now() - win_marquee_start_)
+                                        .count();
+            const float seconds = static_cast<float>(elapsed_ms) / 1000.0f;
+            const float span = static_cast<float>(text_w + 24);
+            offset = -static_cast<int>(std::fmod(seconds * 26.0f, span));
+        }
+        lv_obj_set_pos(win_marquee_, offset, 0);
+    }
+
+    if (win_play_) {
+        const bool playing = snapshot.state == PlaybackState::Playing;
+        lv_label_set_text(win_play_, playing ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+        lv_obj_set_style_text_color(win_play_, colorFromHex(playing ? theme.accent : theme.text), 0);
+    }
+
+    if (win_volume_bar_) {
+        lv_bar_set_value(win_volume_bar_, snapshot.muted ? 0 : std::clamp(snapshot.volume, 0, 100), LV_ANIM_OFF);
+    }
+    if (win_volume_value_) {
+        char value_text[16];
+        if (snapshot.muted) {
+            std::snprintf(value_text, sizeof(value_text), "MUTE");
+        } else {
+            std::snprintf(value_text, sizeof(value_text), "%d%%", std::clamp(snapshot.volume, 0, 100));
+        }
+        lv_label_set_text(win_volume_value_, value_text);
+    }
+
+    if (!win_spectrum_ || win_spectrum_buffer_.empty()) {
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (win_spectrum_last_frame_.time_since_epoch().count() != 0) {
+        const auto elapsed =
+            std::chrono::duration_cast<std::chrono::milliseconds>(now - win_spectrum_last_frame_).count();
+        if (elapsed < 33) {
+            return;
+        }
+    }
+    win_spectrum_last_frame_ = now;
+
+    constexpr int kW = 288;
+    constexpr int kH = 22;
+    const ScreenRgb lcd_bg = rgbFromHex(theme.overlay);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    std::fill(win_spectrum_buffer_.begin(), win_spectrum_buffer_.end(), toRgb565(lcd_bg));
+
+    // Unlit LED ladder.
+    const std::uint16_t dim = scaledColor565(subdued, 0.12f);
+    for (std::size_t b = 0; b < kAudioBandCount; ++b) {
+        const int x = 3 + static_cast<int>(b) * 18;
+        for (int y = 2; y < kH; ++y) {
+            for (int dx = 0; dx < 12; ++dx) {
+                win_spectrum_buffer_[static_cast<std::size_t>(y * kW + x + dx)] = dim;
+            }
+        }
+    }
+
+    const AudioSpectrum audio = audio_reactor_.snapshot();
+    if (audio.active && audio.level > 0.01f) {
+        for (std::size_t b = 0; b < kAudioBandCount; ++b) {
+            const int x = 3 + static_cast<int>(b) * 18;
+            const int h = std::clamp(
+                static_cast<int>(std::lround(audio.bands[b] * static_cast<float>(kH - 2))), 1, kH - 1);
+            const bool hot = (b * 3) >= (kAudioBandCount * 2);
+            const ScreenRgb base = hot ? text : accent;
+            for (int y = 0; y < h; ++y) {
+                const float t = 0.5f + 0.5f * (1.0f - static_cast<float>(y) / static_cast<float>(kH));
+                const std::uint16_t color = toRgb565(scaleRgb(base, t));
+                const int row = (kH - 1 - y) * kW;
+                for (int dx = 0; dx < 12; ++dx) {
+                    win_spectrum_buffer_[static_cast<std::size_t>(row + x + dx)] = color;
+                }
+            }
+        }
+    }
+    lv_obj_invalidate(win_spectrum_);
+}
+
+void OtrDeviceScreen::renderNowPlaying(const PlaybackModel& playback)
+{
+    if (view_mode_ != ViewMode::NowPlaying || !now_panel_) {
+        return;
+    }
+
+    const PlaybackSnapshot snapshot = playback.snapshot();
+    const std::vector<Station> stations = playback.stations();
+    const std::size_t selected = std::min(snapshot.selected_index, stations.empty() ? 0 : stations.size() - 1);
+
+    if (stations.empty()) {
+        if (now_avatar_label_) {
+            lv_label_set_text(now_avatar_label_, "?");
+        }
+        if (now_title_) {
+            lv_label_set_text(now_title_, "No stations");
+        }
+        if (now_state_) {
+            lv_label_set_text(now_state_, stateLabel(snapshot.state));
+        }
+        if (now_meta_) {
+            lv_label_set_text(now_meta_, "Search or add a URL station");
+        }
+        if (now_fav_) {
+            lv_label_set_text(now_fav_, "");
+        }
+    } else {
+        const Station& station = stations[selected];
+
+        auto collect_initials = [&](bool letters_only) {
+            std::string out;
+            bool take_next = true;
+            for (unsigned char ch : station.name) {
+                const bool usable = letters_only ? (std::isalpha(ch) != 0) : (std::isalnum(ch) != 0);
+                if (usable) {
+                    if (take_next) {
+                        out.push_back(static_cast<char>(std::toupper(ch)));
+                        take_next = false;
+                        if (out.size() == 2) {
+                            break;
+                        }
+                    }
+                } else {
+                    take_next = true;
+                }
+            }
+            return out;
+        };
+        std::string initials = collect_initials(true);
+        if (initials.empty()) {
+            initials = collect_initials(false);
+        }
+        if (initials.empty()) {
+            initials = "OTR";
+        }
+        if (now_avatar_label_) {
+            lv_label_set_text(now_avatar_label_, initials.c_str());
+        }
+        if (now_title_) {
+            lv_label_set_text(now_title_, station.name.c_str());
+        }
+        if (now_state_) {
+            char state_text[64];
+            std::snprintf(state_text, sizeof(state_text), "%s • %zu/%zu", stateLabel(snapshot.state), selected + 1,
+                          stations.size());
+            lv_label_set_text(now_state_, state_text);
+        }
+        if (now_meta_) {
+            std::string meta;
+            if (!station.codec.empty()) {
+                meta += station.codec;
+            }
+            if (station.bitrate > 0) {
+                if (!meta.empty()) {
+                    meta += " • ";
+                }
+                meta += std::to_string(station.bitrate) + " kbps";
+            }
+            if (!station.countrycode.empty()) {
+                if (!meta.empty()) {
+                    meta += " • ";
+                }
+                meta += station.countrycode;
+            }
+            if (meta.empty()) {
+                meta = "Station " + std::to_string(selected + 1) + " of " + std::to_string(stations.size());
+            }
+            lv_label_set_text(now_meta_, meta.c_str());
+        }
+        if (now_fav_) {
+            lv_label_set_text(now_fav_, station.is_favorite ? "* FAVORITE" : "");
+        }
+    }
+
+    if (now_volume_label_) {
+        char volume_text[32];
+        std::snprintf(volume_text, sizeof(volume_text), "%s",
+                      snapshot.muted ? "Vol muted"
+                                     : ("Vol " + std::to_string(std::clamp(snapshot.volume, 0, 100)) + "%").c_str());
+        lv_label_set_text(now_volume_label_, volume_text);
+    }
+    if (now_volume_bar_) {
+        lv_bar_set_value(now_volume_bar_, snapshot.muted ? 0 : std::clamp(snapshot.volume, 0, 100), LV_ANIM_OFF);
+    }
+
+    if (!now_spectrum_ || now_spectrum_buffer_.empty()) {
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (now_spectrum_last_frame_.time_since_epoch().count() != 0) {
+        const auto elapsed =
+            std::chrono::duration_cast<std::chrono::milliseconds>(now - now_spectrum_last_frame_).count();
+        if (elapsed < 33) {
+            return;
+        }
+    }
+    now_spectrum_last_frame_ = now;
+
+    constexpr int kW = 300;
+    constexpr int kH = 30;
+    const ThemeColors theme = themeInfo(theme_).colors;
+    const ScreenRgb bg = rgbFromHex(theme.background);
+    const ScreenRgb accent = rgbFromHex(theme.accent);
+    const ScreenRgb text = rgbFromHex(theme.text);
+    const ScreenRgb subdued = rgbFromHex(theme.subdued);
+    std::fill(now_spectrum_buffer_.begin(), now_spectrum_buffer_.end(), toRgb565(bg));
+
+    const AudioSpectrum audio = audio_reactor_.snapshot();
+    if (audio.active && audio.level > 0.01f) {
+        for (std::size_t b = 0; b < kAudioBandCount; ++b) {
+            const int x = 6 + static_cast<int>(b) * 18;
+            const int h = std::clamp(
+                static_cast<int>(std::lround(audio.bands[b] * static_cast<float>(kH - 2))), 1, kH - 1);
+            const bool hot = (b * 3) >= (kAudioBandCount * 2);
+            const ScreenRgb base = hot ? text : accent;
+            for (int y = 0; y < h; ++y) {
+                const float t = 0.45f + 0.55f * (1.0f - static_cast<float>(y) / static_cast<float>(kH));
+                const std::uint16_t color = toRgb565(scaleRgb(base, t));
+                const int row = (kH - 1 - y) * kW;
+                for (int dx = 0; dx < 12 && x + dx < kW; ++dx) {
+                    now_spectrum_buffer_[static_cast<std::size_t>(row + x + dx)] = color;
+                }
+            }
+        }
+    } else {
+        const std::uint16_t idle_color = scaledColor565(subdued, 0.28f);
+        for (int x = 6; x < kW - 6; ++x) {
+            now_spectrum_buffer_[static_cast<std::size_t>((kH - 1) * kW + x)] = idle_color;
+        }
+    }
+    lv_obj_invalidate(now_spectrum_);
+}
+
 void OtrDeviceScreen::renderRadioView(const PlaybackModel& playback)
 {
     if (view_mode_ != ViewMode::Radio || !radio_canvas_ || radio_buffer_.empty()) {
@@ -2812,7 +4134,7 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
 
     const auto now = std::chrono::steady_clock::now();
     if (screensaver_mode_ != ScreensaverMode::Off && !screensaver_active_ && !settings_visible_ &&
-        !searchVisible() && !deleteConfirmVisible() && !qrOverlayVisible()) {
+        !searchVisible() && !deleteConfirmVisible() && !qrOverlayVisible() && !help_visible_) {
         const auto timeout = timeoutDuration(screensaver_timeout_);
         if (timeout.count() > 0 && last_activity_.time_since_epoch().count() > 0 &&
             now - last_activity_ >= timeout) {
@@ -2838,11 +4160,18 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     }
 
     const std::string station_name = stations.empty() ? std::string("No stations") : playback.selectedStation().name;
-    const bool radio_view = view_mode_ == ViewMode::Radio;
+    const bool list_view = view_mode_ == ViewMode::List;
 
     lv_label_set_text(state_, stateLabel(snapshot.state));
     lv_label_set_text(station_, station_name.c_str());
     lv_label_set_text(message_, snapshot.message.c_str());
+    if (message_) {
+        if (list_view && snapshot.state == PlaybackState::Error) {
+            lv_obj_clear_flag(message_, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(message_, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
 
     if (radio_station_) {
         lv_label_set_text(radio_station_, station_name.c_str());
@@ -2879,7 +4208,7 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
 
     for (std::size_t row = 0; row < rows_.size(); ++row) {
         const std::size_t index = start + row;
-        const bool visible = !radio_view && row < window_size && index < stations.size();
+        const bool visible = list_view && row < window_size && index < stations.size();
         if (!visible) {
             lv_obj_add_flag(rows_[row].container, LV_OBJ_FLAG_HIDDEN);
             continue;
@@ -2918,6 +4247,9 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
     syncDeleteConfirmLabels();
     renderSearch();
     renderRadioView(playback);
+    renderNowPlaying(playback);
+    renderWinamp(playback);
+    renderDeck(playback);
     syncBatteryState(battery);
 }
 

@@ -84,6 +84,11 @@ void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
 
     screen_.noteActivity();
 
+    if (screen_.helpVisible()) {
+        screen_.handleHelpKey(key);
+        return;
+    }
+
     if (screen_.deleteConfirmVisible()) {
         screen_.handleDeleteConfirmKey(key, playback_);
         return;
@@ -118,6 +123,22 @@ void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
     }
     if (key == device_key::Menu) {
         screen_.showSettings(true);
+        return;
+    }
+    if (key == 'j' || key == 'J') {
+        screen_.openQuickSearch();
+        return;
+    }
+    if (key == 'h' || key == 'H') {
+        screen_.toggleHelp();
+        return;
+    }
+    if (key == device_key::Left || key == 'z' || key == 'Z') {
+        screen_.cycleView(-1);
+        return;
+    }
+    if (key == device_key::Right || key == 'c' || key == 'C') {
+        screen_.cycleView(1);
         return;
     }
     if (key == device_key::Escape && playback_.snapshot().state == PlaybackState::Stopped) {
