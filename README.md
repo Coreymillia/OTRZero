@@ -2,7 +2,7 @@
 
 OTRZero is a CardputerZero old-time radio streamer app.
 
-Current release: v1.1.0 is ready for the CardputerZero developer portal and AppLaunch packaging.
+Current release: v1.1.1 is ready for the CardputerZero developer portal and AppLaunch packaging.
 
 It is now a working AppLaunch foreground app with:
 
@@ -37,7 +37,7 @@ V1 is in a good finished state for the app store submission:
 
 ## Device photos
 
-These images were captured from the current v1.1.0 device build.
+These images were captured from the device build.
 
 | Screensaver | Station list | Station search |
 | --- | --- | --- |
@@ -174,8 +174,8 @@ The portal/AppStore metadata lives in `app-builder.json`. For submission, the im
 To install on the device:
 
 ```bash
-scp dist/otrzero_1.1.0-m5stack1_arm64.deb pi@<device-ip>:/tmp/
-ssh pi@<device-ip> "sudo dpkg -i /tmp/otrzero_1.1.0-m5stack1_arm64.deb && sudo systemctl restart APPLaunch.service"
+scp dist/otrzero_1.1.1-m5stack1_arm64.deb pi@<device-ip>:/tmp/
+ssh pi@<device-ip> "sudo dpkg -i /tmp/otrzero_1.1.1-m5stack1_arm64.deb && sudo systemctl restart APPLaunch.service"
 ```
 
 ## Design notes
