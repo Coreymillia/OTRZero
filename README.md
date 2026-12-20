@@ -12,7 +12,7 @@ It is now a working AppLaunch foreground app with:
 - persistent favorites, custom URLs, and user station deletion
 - play / stop / next / previous controls
 - volume up / down with visible feedback
-- full-screen text-free screensavers: Scope, Rain, Orbit, Pulse, CRT
+- full-screen text-free screensavers: Scope, Rain, Orbit, Pulse, CRT, Tetriminos, Plasma, Fractal
 - screensaver timeout settings and a manual screen-blank hotkey
 - AppLaunch packaging for normal launcher use alongside other apps
 
@@ -72,10 +72,11 @@ Settings currently include:
 
 - View: List or Radio
 - Theme: Console, Classic, Amber, Forest, Indigo, or Rose
-- Screensaver: Off, Scope, Rain, Orbit, Pulse, CRT
+- Screensaver: Off, Scope, Rain, Orbit, Pulse, CRT, Tetriminos, Plasma, Fractal
 - Timeout: 15s, 30s, 1m, 5m, off
 - URL: enter and persist a custom direct stream URL
 - Search: search Radio Browser with optional OTR tag preset
+- QR Codes: full-screen QR overlay for the eBay store, YouTube channel, and OTRZero GitHub repo
 
 ### URL entry
 

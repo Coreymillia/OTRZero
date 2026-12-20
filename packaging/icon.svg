@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1d17"/>
+      <stop offset="0.55" stop-color="#1d130e"/>
+      <stop offset="1" stop-color="#120c09"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#d8a24a" stop-opacity="0.20"/>
+      <stop offset="0.6" stop-color="#d8a24a" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#d8a24a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9b6a3b"/>
+      <stop offset="0.5" stop-color="#e6c07a"/>
+      <stop offset="1" stop-color="#9b6a3b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Cabinet / rounded icon background -->
+  <rect x="8" y="8" width="240" height="240" rx="50" fill="url(#bg)"/>
+  <rect x="8" y="8" width="240" height="240" rx="50" fill="url(#glow)"/>
+  <rect x="8" y="8" width="240" height="240" rx="50" fill="none" stroke="#6a472b" stroke-width="7"/>
+  <rect x="17" y="17" width="222" height="222" rx="42" fill="none" stroke="#d8a24a" stroke-opacity="0.28" stroke-width="2"/>
+
+  <!-- Broadcast waves (both sides of the tower top) -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 80 50 A 48 48 0 0 0 80 122" stroke="#f4e7cf" stroke-width="7" stroke-opacity="0.95"/>
+    <path d="M 58 32 A 76 76 0 0 0 58 140" stroke="#d8a24a" stroke-width="7" stroke-opacity="0.75"/>
+    <path d="M 36 16 A 104 104 0 0 0 36 158" stroke="#c0a17c" stroke-width="7" stroke-opacity="0.45"/>
+    <path d="M 176 50 A 48 48 0 0 1 176 122" stroke="#f4e7cf" stroke-width="7" stroke-opacity="0.95"/>
+    <path d="M 198 32 A 76 76 0 0 1 198 140" stroke="#d8a24a" stroke-width="7" stroke-opacity="0.75"/>
+    <path d="M 220 16 A 104 104 0 0 1 220 158" stroke="#c0a17c" stroke-width="7" stroke-opacity="0.45"/>
+  </g>
+
+  <!-- Antenna mast and beacon -->
+  <line x1="128" y1="86" x2="128" y2="132" stroke="url(#brass)" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="128" cy="76" r="8" fill="#ff8a3d"/>
+  <circle cx="128" cy="76" r="4" fill="#ffe0b0"/>
+
+  <!-- Lattice tower -->
+  <g stroke="url(#brass)" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M 128 128 L 100 208 L 156 208 Z"/>
+    <path d="M 122 142 L 134 142"/>
+    <path d="M 117 156 L 139 156"/>
+    <path d="M 111 172 L 145 172"/>
+    <path d="M 106 190 L 150 190"/>
+    <path d="M 122 142 L 139 156 L 117 156 L 145 172 L 111 172 L 150 190 L 106 190" stroke-width="3.5" stroke-opacity="0.85"/>
+    <path d="M 134 142 L 117 156 L 139 156 L 111 172 L 145 172 L 106 190 L 150 190" stroke-width="3.5" stroke-opacity="0.85"/>
+  </g>
+
+  <!-- Tower base -->
+  <rect x="86" y="204" width="84" height="12" rx="6" fill="#9b6a3b"/>
+  <rect x="104" y="212" width="48" height="8" rx="4" fill="#6a472b"/>
+</svg>

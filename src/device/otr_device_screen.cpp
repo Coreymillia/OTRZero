@@ -1,5 +1,6 @@
 #include "device/otr_device_screen.hpp"
 
+#include "device/plasma_screensaver.hpp"
 #include "ui/device_keys.hpp"
 
 #include <lvgl.h>
@@ -735,6 +736,9 @@ const char* OtrDeviceScreen::screensaverModeName(ScreensaverMode mode)
         case ScreensaverMode::Orbit: return "Orbit";
         case ScreensaverMode::Pulse: return "Pulse";
         case ScreensaverMode::Crt: return "CRT";
+        case ScreensaverMode::Tetriminos: return "Tetriminos";
+        case ScreensaverMode::Plasma: return "Plasma";
+        case ScreensaverMode::Fractal: return "Fractal";
     }
     return "Scope";
 }
@@ -854,7 +858,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_view_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_view_row_);
     lv_obj_set_size(settings_view_row_, 190, 14);
-    lv_obj_align(settings_view_row_, LV_ALIGN_TOP_LEFT, 0, 16);
+    lv_obj_align(settings_view_row_, LV_ALIGN_TOP_LEFT, 0, 14);
     lv_obj_set_style_radius(settings_view_row_, 4, 0);
     lv_obj_set_style_border_width(settings_view_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_view_row_, 4, 0);
@@ -863,10 +867,10 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_pad_bottom(settings_view_row_, 1, 0);
     lv_obj_clear_flag(settings_view_row_, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t* view_label = lv_label_create(settings_view_row_);
-    lv_label_set_text(view_label, "View");
-    lv_obj_set_style_text_font(view_label, &lv_font_montserrat_10, 0);
-    lv_obj_align(view_label, LV_ALIGN_LEFT_MID, 0, 0);
+    settings_view_label_ = lv_label_create(settings_view_row_);
+    lv_label_set_text(settings_view_label_, "View");
+    lv_obj_set_style_text_font(settings_view_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_view_label_, LV_ALIGN_LEFT_MID, 0, 0);
 
     settings_view_value_ = lv_label_create(settings_view_row_);
     lv_label_set_text(settings_view_value_, "List");
@@ -876,7 +880,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_theme_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_theme_row_);
     lv_obj_set_size(settings_theme_row_, 198, 14);
-    lv_obj_align(settings_theme_row_, LV_ALIGN_TOP_LEFT, 0, 32);
+    lv_obj_align(settings_theme_row_, LV_ALIGN_TOP_LEFT, 0, 28);
     lv_obj_set_style_radius(settings_theme_row_, 4, 0);
     lv_obj_set_style_border_width(settings_theme_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_theme_row_, 4, 0);
@@ -885,10 +889,10 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_pad_bottom(settings_theme_row_, 1, 0);
     lv_obj_clear_flag(settings_theme_row_, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t* theme_label = lv_label_create(settings_theme_row_);
-    lv_label_set_text(theme_label, "Theme");
-    lv_obj_set_style_text_font(theme_label, &lv_font_montserrat_10, 0);
-    lv_obj_align(theme_label, LV_ALIGN_LEFT_MID, 0, 0);
+    settings_theme_label_ = lv_label_create(settings_theme_row_);
+    lv_label_set_text(settings_theme_label_, "Theme");
+    lv_obj_set_style_text_font(settings_theme_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_theme_label_, LV_ALIGN_LEFT_MID, 0, 0);
 
     settings_theme_value_ = lv_label_create(settings_theme_row_);
     lv_label_set_text(settings_theme_value_, "Console");
@@ -898,7 +902,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_screensaver_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_screensaver_row_);
     lv_obj_set_size(settings_screensaver_row_, 198, 14);
-    lv_obj_align(settings_screensaver_row_, LV_ALIGN_TOP_LEFT, 0, 48);
+    lv_obj_align(settings_screensaver_row_, LV_ALIGN_TOP_LEFT, 0, 42);
     lv_obj_set_style_radius(settings_screensaver_row_, 4, 0);
     lv_obj_set_style_border_width(settings_screensaver_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_screensaver_row_, 4, 0);
@@ -907,10 +911,10 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_pad_bottom(settings_screensaver_row_, 1, 0);
     lv_obj_clear_flag(settings_screensaver_row_, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t* screensaver_label = lv_label_create(settings_screensaver_row_);
-    lv_label_set_text(screensaver_label, "Saver");
-    lv_obj_set_style_text_font(screensaver_label, &lv_font_montserrat_10, 0);
-    lv_obj_align(screensaver_label, LV_ALIGN_LEFT_MID, 0, 0);
+    settings_screensaver_label_ = lv_label_create(settings_screensaver_row_);
+    lv_label_set_text(settings_screensaver_label_, "Saver");
+    lv_obj_set_style_text_font(settings_screensaver_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_screensaver_label_, LV_ALIGN_LEFT_MID, 0, 0);
 
     settings_screensaver_value_ = lv_label_create(settings_screensaver_row_);
     lv_label_set_text(settings_screensaver_value_, "Scope");
@@ -920,7 +924,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     settings_timeout_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_timeout_row_);
     lv_obj_set_size(settings_timeout_row_, 198, 14);
-    lv_obj_align(settings_timeout_row_, LV_ALIGN_TOP_LEFT, 0, 64);
+    lv_obj_align(settings_timeout_row_, LV_ALIGN_TOP_LEFT, 0, 56);
     lv_obj_set_style_radius(settings_timeout_row_, 4, 0);
     lv_obj_set_style_border_width(settings_timeout_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_timeout_row_, 4, 0);
@@ -929,10 +933,10 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_pad_bottom(settings_timeout_row_, 1, 0);
     lv_obj_clear_flag(settings_timeout_row_, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t* timeout_label = lv_label_create(settings_timeout_row_);
-    lv_label_set_text(timeout_label, "Timeout");
-    lv_obj_set_style_text_font(timeout_label, &lv_font_montserrat_10, 0);
-    lv_obj_align(timeout_label, LV_ALIGN_LEFT_MID, 0, 0);
+    settings_timeout_label_ = lv_label_create(settings_timeout_row_);
+    lv_label_set_text(settings_timeout_label_, "Timeout");
+    lv_obj_set_style_text_font(settings_timeout_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_timeout_label_, LV_ALIGN_LEFT_MID, 0, 0);
 
     settings_timeout_value_ = lv_label_create(settings_timeout_row_);
     lv_label_set_text(settings_timeout_value_, "30s");
@@ -941,14 +945,14 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
 
     settings_url_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_url_row_);
-    lv_obj_set_size(settings_url_row_, 198, 18);
-    lv_obj_align(settings_url_row_, LV_ALIGN_TOP_LEFT, 0, 80);
+    lv_obj_set_size(settings_url_row_, 198, 16);
+    lv_obj_align(settings_url_row_, LV_ALIGN_TOP_LEFT, 0, 70);
     lv_obj_set_style_radius(settings_url_row_, 4, 0);
     lv_obj_set_style_border_width(settings_url_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_url_row_, 4, 0);
     lv_obj_set_style_pad_right(settings_url_row_, 4, 0);
-    lv_obj_set_style_pad_top(settings_url_row_, 2, 0);
-    lv_obj_set_style_pad_bottom(settings_url_row_, 2, 0);
+    lv_obj_set_style_pad_top(settings_url_row_, 1, 0);
+    lv_obj_set_style_pad_bottom(settings_url_row_, 1, 0);
     lv_obj_clear_flag(settings_url_row_, LV_OBJ_FLAG_SCROLLABLE);
 
     settings_url_label_ = lv_label_create(settings_url_row_);
@@ -976,8 +980,8 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
 
     settings_search_row_ = lv_obj_create(settings_panel_);
     lv_obj_remove_style_all(settings_search_row_);
-    lv_obj_set_size(settings_search_row_, 198, 16);
-    lv_obj_align(settings_search_row_, LV_ALIGN_TOP_LEFT, 0, 100);
+    lv_obj_set_size(settings_search_row_, 198, 14);
+    lv_obj_align(settings_search_row_, LV_ALIGN_TOP_LEFT, 0, 86);
     lv_obj_set_style_radius(settings_search_row_, 4, 0);
     lv_obj_set_style_border_width(settings_search_row_, 1, 0);
     lv_obj_set_style_pad_left(settings_search_row_, 4, 0);
@@ -986,22 +990,44 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_pad_bottom(settings_search_row_, 1, 0);
     lv_obj_clear_flag(settings_search_row_, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t* search_label = lv_label_create(settings_search_row_);
-    lv_label_set_text(search_label, "Search");
-    lv_obj_set_style_text_font(search_label, &lv_font_montserrat_10, 0);
-    lv_obj_align(search_label, LV_ALIGN_LEFT_MID, 0, 0);
+    settings_search_label_ = lv_label_create(settings_search_row_);
+    lv_label_set_text(settings_search_label_, "Search");
+    lv_obj_set_style_text_font(settings_search_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_search_label_, LV_ALIGN_LEFT_MID, 0, 0);
 
     settings_search_value_ = lv_label_create(settings_search_row_);
     lv_label_set_text(settings_search_value_, "Radio Browser");
     lv_obj_set_style_text_font(settings_search_value_, &lv_font_montserrat_10, 0);
     lv_obj_align(settings_search_value_, LV_ALIGN_RIGHT_MID, 0, 0);
 
+    settings_qr_row_ = lv_obj_create(settings_panel_);
+    lv_obj_remove_style_all(settings_qr_row_);
+    lv_obj_set_size(settings_qr_row_, 198, 14);
+    lv_obj_align(settings_qr_row_, LV_ALIGN_TOP_LEFT, 0, 100);
+    lv_obj_set_style_radius(settings_qr_row_, 4, 0);
+    lv_obj_set_style_border_width(settings_qr_row_, 1, 0);
+    lv_obj_set_style_pad_left(settings_qr_row_, 4, 0);
+    lv_obj_set_style_pad_right(settings_qr_row_, 4, 0);
+    lv_obj_set_style_pad_top(settings_qr_row_, 1, 0);
+    lv_obj_set_style_pad_bottom(settings_qr_row_, 1, 0);
+    lv_obj_clear_flag(settings_qr_row_, LV_OBJ_FLAG_SCROLLABLE);
+
+    settings_qr_label_ = lv_label_create(settings_qr_row_);
+    lv_label_set_text(settings_qr_label_, "QR Codes");
+    lv_obj_set_style_text_font(settings_qr_label_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_qr_label_, LV_ALIGN_LEFT_MID, 0, 0);
+
+    settings_qr_value_ = lv_label_create(settings_qr_row_);
+    lv_label_set_text(settings_qr_value_, "Open");
+    lv_obj_set_style_text_font(settings_qr_value_, &lv_font_montserrat_10, 0);
+    lv_obj_align(settings_qr_value_, LV_ALIGN_RIGHT_MID, 0, 0);
+
     settings_status_ = lv_label_create(settings_panel_);
     lv_label_set_text(settings_status_, "Up/Down choose a row.");
     lv_label_set_long_mode(settings_status_, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(settings_status_, 132);
     lv_obj_set_style_text_font(settings_status_, &lv_font_montserrat_10, 0);
-    lv_obj_align(settings_status_, LV_ALIGN_TOP_LEFT, 0, 118);
+    lv_obj_align(settings_status_, LV_ALIGN_TOP_LEFT, 0, 115);
 
     settings_close_ = lv_button_create(settings_panel_);
     lv_obj_set_size(settings_close_, 56, 18);
@@ -1153,6 +1179,60 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_set_style_text_font(delete_hint_, &lv_font_montserrat_10, 0);
     lv_obj_align(delete_hint_, LV_ALIGN_TOP_LEFT, 0, 66);
 
+    qr_overlay_ = lv_obj_create(root_);
+    lv_obj_remove_style_all(qr_overlay_);
+    lv_obj_set_size(qr_overlay_, kScreenWidth, kScreenHeight);
+    lv_obj_clear_flag(qr_overlay_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(qr_overlay_, LV_OBJ_FLAG_HIDDEN);
+
+    qr_title_ = lv_label_create(qr_overlay_);
+    lv_label_set_text(qr_title_, "QR Codes");
+    lv_obj_set_style_text_font(qr_title_, &lv_font_montserrat_12, 0);
+    lv_obj_align(qr_title_, LV_ALIGN_TOP_LEFT, 8, 4);
+
+    qr_hint_ = lv_label_create(qr_overlay_);
+    lv_label_set_text(qr_hint_, "ESC / Menu: Close");
+    lv_obj_set_style_text_font(qr_hint_, &lv_font_montserrat_10, 0);
+    lv_obj_align(qr_hint_, LV_ALIGN_TOP_RIGHT, -8, 5);
+
+    struct QrLink {
+        const char* label;
+        const char* url;
+    };
+    const std::array<QrLink, 3> qr_links{{
+        {"eBay", "https://www.ebay.com/str/coreymillia2012?_trksid=p4429486.m168239.l149086"},
+        {"YouTube", "https://www.youtube.com/@coreymillia"},
+        {"GitHub", "https://github.com/Coreymillia/OTRZero"},
+    }};
+    for (std::size_t i = 0; i < qr_panels_.size(); ++i) {
+        lv_obj_t* panel = lv_obj_create(qr_overlay_);
+        lv_obj_remove_style_all(panel);
+        lv_obj_set_size(panel, 100, 126);
+        lv_obj_set_pos(panel, 7 + static_cast<int>(i) * 102, 24);
+        lv_obj_set_style_radius(panel, 6, 0);
+        lv_obj_set_style_border_width(panel, 1, 0);
+        lv_obj_set_style_pad_all(panel, 0, 0);
+        lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+
+        lv_obj_t* qr = lv_qrcode_create(panel);
+        lv_obj_set_style_border_width(qr, 0, 0);
+        lv_obj_set_style_pad_all(qr, 0, 0);
+        lv_qrcode_set_size(qr, 88);
+        lv_qrcode_set_dark_color(qr, lv_color_black());
+        lv_qrcode_set_light_color(qr, lv_color_white());
+        lv_obj_align(qr, LV_ALIGN_TOP_MID, 0, 6);
+        const std::string url = qr_links[i].url;
+        (void)lv_qrcode_update(qr, url.c_str(), static_cast<std::uint32_t>(url.size()));
+
+        lv_obj_t* label = lv_label_create(panel);
+        lv_label_set_text(label, qr_links[i].label);
+        lv_obj_set_style_text_font(label, &lv_font_montserrat_10, 0);
+        lv_obj_align(label, LV_ALIGN_BOTTOM_MID, 0, -4);
+
+        qr_panels_[i] = panel;
+        qr_labels_[i] = label;
+    }
+
     station_ = lv_label_create(root_);
     lv_label_set_text(station_, "1940s Radio");
     lv_obj_set_style_text_font(station_, &lv_font_montserrat_14, 0);
@@ -1217,7 +1297,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     lv_obj_align(message_, LV_ALIGN_TOP_LEFT, 8, 143);
 
     footer_ = lv_label_create(root_);
-    lv_label_set_text(footer_, "Tab menu | 8 saver | Bksp delete");
+    lv_label_set_text(footer_, "Tab menu | Bksp delete");
     lv_obj_set_style_text_font(footer_, &lv_font_montserrat_10, 0);
     lv_obj_align(footer_, LV_ALIGN_BOTTOM_LEFT, 8, -1);
 
@@ -1265,6 +1345,7 @@ bool OtrDeviceScreen::create(lv_obj_t* parent)
     syncSettingsVisibility();
     syncSearchVisibility();
     syncDeleteConfirmVisibility();
+    syncQrOverlayVisibility();
     syncViewVisibility();
     syncSettingsLabels();
     syncSearchLabels();
@@ -1297,6 +1378,7 @@ void OtrDeviceScreen::destroy()
     settings_timeout_row_ = nullptr;
     settings_url_row_ = nullptr;
     settings_search_row_ = nullptr;
+    settings_qr_row_ = nullptr;
     settings_view_value_ = nullptr;
     settings_theme_value_ = nullptr;
     settings_screensaver_value_ = nullptr;
@@ -1305,6 +1387,13 @@ void OtrDeviceScreen::destroy()
     settings_url_value_ = nullptr;
     settings_url_editor_ = nullptr;
     settings_search_value_ = nullptr;
+    settings_qr_value_ = nullptr;
+    settings_view_label_ = nullptr;
+    settings_theme_label_ = nullptr;
+    settings_screensaver_label_ = nullptr;
+    settings_timeout_label_ = nullptr;
+    settings_search_label_ = nullptr;
+    settings_qr_label_ = nullptr;
     settings_status_ = nullptr;
     settings_close_ = nullptr;
     settings_button_label_ = nullptr;
@@ -1353,6 +1442,11 @@ void OtrDeviceScreen::destroy()
     delete_title_ = nullptr;
     delete_station_ = nullptr;
     delete_hint_ = nullptr;
+    qr_overlay_ = nullptr;
+    qr_title_ = nullptr;
+    qr_hint_ = nullptr;
+    qr_panels_ = {};
+    qr_labels_ = {};
     rows_ = {};
     search_rows_ = {};
     search_client_.cancel();
@@ -1365,6 +1459,7 @@ void OtrDeviceScreen::destroy()
     search_results_.clear();
     search_selected_ = 0;
     delete_confirm_visible_ = false;
+    qr_overlay_visible_ = false;
     delete_target_key_.clear();
     delete_target_name_.clear();
     settings_visible_ = false;
@@ -1415,7 +1510,7 @@ void OtrDeviceScreen::setScreensaverEnabled(bool enabled)
 
 void OtrDeviceScreen::cycleScreensaverMode(int delta)
 {
-    constexpr int kModeCount = 6;
+    constexpr int kModeCount = 9;
     int index = static_cast<int>(screensaver_mode_);
     index = (index + delta + kModeCount) % kModeCount;
     screensaver_mode_ = static_cast<ScreensaverMode>(index);
@@ -1536,7 +1631,7 @@ bool OtrDeviceScreen::handleSettingsKey(std::uint32_t key, PlaybackModel& playba
 
     auto moveFocus = [this](int delta) {
         int index = static_cast<int>(settings_focus_);
-        const int count = 7;
+        const int count = 8;
         index = (index + delta + count) % count;
         settings_focus_ = static_cast<SettingsItem>(index);
     };
@@ -1585,6 +1680,11 @@ bool OtrDeviceScreen::handleSettingsKey(std::uint32_t key, PlaybackModel& playba
                     openSearch();
                 }
                 return true;
+            case SettingsItem::QrCodes:
+                if (key == device_key::Enter) {
+                    openQrOverlay();
+                }
+                return true;
             case SettingsItem::Back:
                 showSettings(false);
                 return true;
@@ -1599,7 +1699,7 @@ void OtrDeviceScreen::syncSettingsVisibility()
     if (!settings_panel_) {
         return;
     }
-    if (settings_visible_ && !searchVisible()) {
+    if (settings_visible_ && !searchVisible() && !qr_overlay_visible_) {
         lv_obj_clear_flag(settings_panel_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(settings_panel_);
         lv_obj_align(settings_panel_, LV_ALIGN_CENTER, 0, 0);
@@ -1613,12 +1713,7 @@ void OtrDeviceScreen::syncViewVisibility()
     const bool radio_view = view_mode_ == ViewMode::Radio;
 
     if (station_) {
-        if (radio_view) {
-            lv_obj_add_flag(station_, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_clear_flag(station_, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_align(station_, LV_ALIGN_TOP_LEFT, 8, 31);
-        }
+        lv_obj_add_flag(station_, LV_OBJ_FLAG_HIDDEN);
     }
 
     if (radio_panel_) {
@@ -1732,6 +1827,9 @@ void OtrDeviceScreen::syncSettingsLabels()
                 case SettingsItem::Search:
                     status = "Search selected. Enter opens station search.";
                     break;
+                case SettingsItem::QrCodes:
+                    status = "QR Codes selected. Enter opens.";
+                    break;
                 case SettingsItem::Back:
                     status = "Back selected. Enter closes settings.";
                     break;
@@ -1765,6 +1863,7 @@ void OtrDeviceScreen::syncSettingsFocus()
     styleRow(settings_timeout_row_, settings_focus_ == SettingsItem::Timeout);
     styleRow(settings_url_row_, settings_focus_ == SettingsItem::Url || custom_url_editing_);
     styleRow(settings_search_row_, settings_focus_ == SettingsItem::Search);
+    styleRow(settings_qr_row_, settings_focus_ == SettingsItem::QrCodes);
 
     if (settings_close_) {
         const bool selected = settings_focus_ == SettingsItem::Back;
@@ -1787,6 +1886,8 @@ void OtrDeviceScreen::syncScreensaverState()
 
     screensaver_last_frame_ = {};
     if (screensaver_active_) {
+        tetriminos_screensaver_.reset();
+        fractal_screensaver_.reset();
         lv_obj_clear_flag(screensaver_panel_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(screensaver_panel_);
         lv_obj_set_style_bg_color(screensaver_panel_, lv_color_hex(0x000000), 0);
@@ -1836,6 +1937,17 @@ void OtrDeviceScreen::updateScreensaverEffect()
             break;
         case ScreensaverMode::Crt:
             drawScreensaverCrt(pixels, theme, seconds);
+            break;
+        case ScreensaverMode::Tetriminos:
+            tetriminos_screensaver_.render(screensaver_buffer_, seconds);
+            break;
+        case ScreensaverMode::Plasma:
+            draw_plasma(pixels, seconds);
+            break;
+        case ScreensaverMode::Fractal:
+            if (!fractal_screensaver_.render(screensaver_buffer_, seconds)) {
+                return;
+            }
             break;
     }
 
@@ -2324,6 +2436,45 @@ void OtrDeviceScreen::syncDeleteConfirmLabels()
     }
 }
 
+void OtrDeviceScreen::openQrOverlay()
+{
+    qr_overlay_visible_ = true;
+    noteActivity();
+    syncQrOverlayVisibility();
+    syncSettingsVisibility();
+}
+
+void OtrDeviceScreen::closeQrOverlay()
+{
+    qr_overlay_visible_ = false;
+    syncQrOverlayVisibility();
+    syncSettingsVisibility();
+}
+
+void OtrDeviceScreen::handleQrOverlayKey(std::uint32_t key)
+{
+    if (!qr_overlay_visible_) {
+        return;
+    }
+    if (key == device_key::Escape || key == device_key::Menu || key == device_key::Enter) {
+        closeQrOverlay();
+    }
+}
+
+void OtrDeviceScreen::syncQrOverlayVisibility()
+{
+    if (!qr_overlay_) {
+        return;
+    }
+    if (qr_overlay_visible_) {
+        lv_obj_clear_flag(qr_overlay_, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(qr_overlay_);
+        lv_obj_align(qr_overlay_, LV_ALIGN_TOP_LEFT, 0, 0);
+    } else {
+        lv_obj_add_flag(qr_overlay_, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 void OtrDeviceScreen::applyTheme()
 {
     if (!root_) {
@@ -2379,6 +2530,12 @@ void OtrDeviceScreen::applyTheme()
     if (settings_search_value_) {
         lv_obj_set_style_text_color(settings_search_value_, colorFromHex(theme.text), 0);
     }
+    if (settings_qr_row_) {
+        lv_obj_set_style_border_color(settings_qr_row_, colorFromHex(theme.panel_border), 0);
+    }
+    if (settings_qr_value_) {
+        lv_obj_set_style_text_color(settings_qr_value_, colorFromHex(theme.text), 0);
+    }
     if (settings_view_value_) {
         lv_obj_set_style_text_color(settings_view_value_, colorFromHex(theme.text), 0);
     }
@@ -2393,6 +2550,24 @@ void OtrDeviceScreen::applyTheme()
     }
     if (settings_url_label_) {
         lv_obj_set_style_text_color(settings_url_label_, colorFromHex(theme.subdued), 0);
+    }
+    if (settings_view_label_) {
+        lv_obj_set_style_text_color(settings_view_label_, colorFromHex(theme.text), 0);
+    }
+    if (settings_theme_label_) {
+        lv_obj_set_style_text_color(settings_theme_label_, colorFromHex(theme.text), 0);
+    }
+    if (settings_screensaver_label_) {
+        lv_obj_set_style_text_color(settings_screensaver_label_, colorFromHex(theme.text), 0);
+    }
+    if (settings_timeout_label_) {
+        lv_obj_set_style_text_color(settings_timeout_label_, colorFromHex(theme.text), 0);
+    }
+    if (settings_search_label_) {
+        lv_obj_set_style_text_color(settings_search_label_, colorFromHex(theme.text), 0);
+    }
+    if (settings_qr_label_) {
+        lv_obj_set_style_text_color(settings_qr_label_, colorFromHex(theme.text), 0);
     }
     if (settings_url_value_) {
         lv_obj_set_style_text_color(settings_url_value_, colorFromHex(theme.text), 0);
@@ -2510,6 +2685,26 @@ void OtrDeviceScreen::applyTheme()
     if (search_results_status_) {
         lv_obj_set_style_text_color(search_results_status_, colorFromHex(theme.subdued), 0);
     }
+    if (qr_overlay_) {
+        lv_obj_set_style_bg_color(qr_overlay_, colorFromHex(theme.background), 0);
+        lv_obj_set_style_bg_opa(qr_overlay_, LV_OPA_COVER, 0);
+    }
+    if (qr_title_) {
+        lv_obj_set_style_text_color(qr_title_, colorFromHex(theme.text), 0);
+    }
+    if (qr_hint_) {
+        lv_obj_set_style_text_color(qr_hint_, colorFromHex(theme.subdued), 0);
+    }
+    for (std::size_t i = 0; i < qr_panels_.size(); ++i) {
+        if (qr_panels_[i]) {
+            lv_obj_set_style_bg_color(qr_panels_[i], colorFromHex(theme.panel), 0);
+            lv_obj_set_style_bg_opa(qr_panels_[i], LV_OPA_COVER, 0);
+            lv_obj_set_style_border_color(qr_panels_[i], colorFromHex(theme.panel_border), 0);
+        }
+        if (qr_labels_[i]) {
+            lv_obj_set_style_text_color(qr_labels_[i], colorFromHex(theme.text), 0);
+        }
+    }
     if (delete_panel_) {
         lv_obj_set_style_bg_color(delete_panel_, colorFromHex(theme.panel), 0);
         lv_obj_set_style_bg_opa(delete_panel_, LV_OPA_COVER, 0);
@@ -2617,7 +2812,7 @@ void OtrDeviceScreen::render(const PlaybackModel& playback, const BatterySnapsho
 
     const auto now = std::chrono::steady_clock::now();
     if (screensaver_mode_ != ScreensaverMode::Off && !screensaver_active_ && !settings_visible_ &&
-        !searchVisible() && !deleteConfirmVisible()) {
+        !searchVisible() && !deleteConfirmVisible() && !qrOverlayVisible()) {
         const auto timeout = timeoutDuration(screensaver_timeout_);
         if (timeout.count() > 0 && last_activity_.time_since_epoch().count() > 0 &&
             now - last_activity_ >= timeout) {

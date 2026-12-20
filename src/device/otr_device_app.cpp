@@ -96,6 +96,11 @@ void OtrDeviceApp::onKey(std::uint32_t key, bool pressed)
         return;
     }
 
+    if (screen_.qrOverlayVisible()) {
+        screen_.handleQrOverlayKey(key);
+        return;
+    }
+
     if (screen_.settingsVisible()) {
         if (screen_.handleSettingsKey(key, playback_)) {
             return;

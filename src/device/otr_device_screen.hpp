@@ -1,5 +1,7 @@
 #pragma once
 
+#include "device/fractal_screensaver.hpp"
+#include "device/tetriminos_screensaver.hpp"
 #include "models/battery_model.hpp"
 #include "models/playback_model.hpp"
 #include "net/radio_browser_client.hpp"
@@ -43,6 +45,7 @@ public:
         Timeout,
         Url,
         Search,
+        QrCodes,
         Back,
     };
 
@@ -53,6 +56,9 @@ public:
         Orbit,
         Pulse,
         Crt,
+        Tetriminos,
+        Plasma,
+        Fractal,
     };
 
     enum class ScreensaverTimeout {
@@ -70,6 +76,7 @@ public:
     bool settingsVisible() const noexcept { return settings_visible_; }
     bool searchVisible() const noexcept { return search_mode_ != SearchMode::Closed; }
     bool deleteConfirmVisible() const noexcept { return delete_confirm_visible_; }
+    bool qrOverlayVisible() const noexcept { return qr_overlay_visible_; }
     bool screensaverActive() const noexcept { return screensaver_active_; }
     void noteActivity();
     void toggleScreensaver();
@@ -84,6 +91,7 @@ public:
     bool handleSearchKey(std::uint32_t key, PlaybackModel& playback);
     void requestDelete(const PlaybackModel& playback);
     bool handleDeleteConfirmKey(std::uint32_t key, PlaybackModel& playback);
+    void handleQrOverlayKey(std::uint32_t key);
 
 private:
     struct Row {
@@ -103,7 +111,7 @@ private:
         Filter,
     };
 
-    static constexpr std::size_t kVisibleRows = 6;
+    static constexpr std::size_t kVisibleRows = 5;
     static constexpr std::size_t kSearchVisibleRows = 6;
 
     lv_obj_t* root_ = nullptr;
@@ -124,14 +132,22 @@ private:
     lv_obj_t* settings_timeout_row_ = nullptr;
     lv_obj_t* settings_url_row_ = nullptr;
     lv_obj_t* settings_search_row_ = nullptr;
+    lv_obj_t* settings_qr_row_ = nullptr;
     lv_obj_t* settings_view_value_ = nullptr;
     lv_obj_t* settings_theme_value_ = nullptr;
     lv_obj_t* settings_screensaver_value_ = nullptr;
     lv_obj_t* settings_timeout_value_ = nullptr;
+    lv_obj_t* settings_view_label_ = nullptr;
+    lv_obj_t* settings_theme_label_ = nullptr;
+    lv_obj_t* settings_screensaver_label_ = nullptr;
+    lv_obj_t* settings_timeout_label_ = nullptr;
+    lv_obj_t* settings_search_label_ = nullptr;
+    lv_obj_t* settings_qr_label_ = nullptr;
     lv_obj_t* settings_url_label_ = nullptr;
     lv_obj_t* settings_url_value_ = nullptr;
     lv_obj_t* settings_url_editor_ = nullptr;
     lv_obj_t* settings_search_value_ = nullptr;
+    lv_obj_t* settings_qr_value_ = nullptr;
     lv_obj_t* settings_status_ = nullptr;
     lv_obj_t* settings_close_ = nullptr;
     lv_obj_t* settings_button_label_ = nullptr;
@@ -167,8 +183,15 @@ private:
     lv_obj_t* delete_title_ = nullptr;
     lv_obj_t* delete_station_ = nullptr;
     lv_obj_t* delete_hint_ = nullptr;
+    lv_obj_t* qr_overlay_ = nullptr;
+    lv_obj_t* qr_title_ = nullptr;
+    lv_obj_t* qr_hint_ = nullptr;
+    std::array<lv_obj_t*, 3> qr_panels_{};
+    std::array<lv_obj_t*, 3> qr_labels_{};
     std::vector<std::uint16_t> screensaver_buffer_;
     std::chrono::steady_clock::time_point screensaver_last_frame_{};
+    TetriminosScreensaver tetriminos_screensaver_;
+    FractalScreensaver fractal_screensaver_;
     std::vector<std::uint16_t> radio_buffer_;
     std::chrono::steady_clock::time_point radio_last_frame_{};
     bool radio_has_rendered_ = false;
@@ -194,6 +217,7 @@ private:
     bool delete_confirm_visible_ = false;
     std::string delete_target_key_;
     std::string delete_target_name_;
+    bool qr_overlay_visible_ = false;
     ScreensaverMode screensaver_mode_ = ScreensaverMode::Scope;
     bool screensaver_active_ = false;
     std::string custom_url_draft_;
@@ -231,6 +255,9 @@ private:
     void syncDeleteConfirmVisibility();
     void syncDeleteConfirmLabels();
     void closeDeleteConfirm();
+    void syncQrOverlayVisibility();
+    void openQrOverlay();
+    void closeQrOverlay();
     void applyTheme();
     void updateScreensaverEffect();
 };

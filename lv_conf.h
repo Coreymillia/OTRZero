@@ -45,6 +45,9 @@
 #define LV_FONT_MONTSERRAT_16     1
 #define LV_FONT_DEFAULT           &lv_font_montserrat_14
 
+/* QR codes for the settings QR overlay (eBay / YouTube / GitHub). */
+#define LV_USE_QRCODE             1
+
 #define LV_USE_DEMO_WIDGETS       0
 #define LV_USE_DEMO_BENCHMARK     0
 #define LV_USE_DEMO_STRESS        0
